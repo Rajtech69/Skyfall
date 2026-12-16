@@ -20,7 +20,8 @@ until done or stopped. MIT licensed. Repo: `https://github.com/Rajtech69/Skyfall
   mixed-DPI monitor enumeration.
 - CI (GitHub Actions, windows-latest) is green end to end and produces the
   installers: `Skyfall_0.1.0_x64_en-US.msi` + `Skyfall_0.1.0_x64-setup.exe`.
-- The MSI has been installed on this machine (`release\msi\...msi`, exit 0).
+- The MSI has been installed on this machine: `C:\Program Files\Skyfall\skyfall-app.exe`
+  (`release\msi\...msi`, exit 0). Launch from the Start menu or that exe.
 - No API key is stored yet; the user will add theirs.
 
 ## Architecture (3 parts)
