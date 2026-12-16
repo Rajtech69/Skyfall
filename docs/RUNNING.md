@@ -61,8 +61,10 @@ The shell spawns the brain (default command `skyfall-brain`, or set
 
 | Symptom | Fix |
 |---|---|
+| `Program 'pip.exe' failed to run: An Application Control policy has blocked this file` | use `python -m pip` instead of `pip` (the venv python runs, the pip launcher exe is blocked) |
+| `Python was not found` | no system Python on PATH; use the full path `.venv\Scripts\python.exe` |
+| `icu_... build script ... blocked by Application Control policy` | this machine's App Control policy blocks some freshly built executables. Build the app on GitHub Actions (the `package` CI job uploads the MSI) or another PC, then install the MSI here |
 | `error: linker link.exe not found` | install VS Build Tools with the C++ workload, reopen the shell |
-| `icu_... build script` failure | sandbox-only issue (this repo's dev box); a normal PC is unaffected |
 | Brain not starting from the app | set `SKYFALL_BRAIN_CMD` to the full command that works in a terminal |
 | `no Gemini API key` error in the app | run step 2, or set `GEMINI_API_KEY` for the session |
 | Overlay invisible | it is click-through by design; it appears when an action arrives |
