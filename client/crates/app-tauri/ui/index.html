@@ -1,0 +1,110 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Skyfall</title>
+    <style>
+      :root { color-scheme: dark; }
+      body {
+        font-family: "Segoe UI", system-ui, sans-serif;
+        margin: 0; padding: 14px; background: #0f1216; color: #e8eaed;
+        user-select: none;
+      }
+      h1 { font-size: 15px; margin: 0 0 10px; letter-spacing: .4px; }
+      h1 span { color: #7aa2ff; }
+      textarea {
+        width: 100%; box-sizing: border-box; height: 64px; resize: none;
+        background: #171b21; color: inherit; border: 1px solid #2a303a;
+        border-radius: 8px; padding: 8px; font: inherit;
+      }
+      .row { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+      button {
+        background: #1d2430; color: inherit; border: 1px solid #2a303a;
+        border-radius: 8px; padding: 6px 14px; cursor: pointer; font: inherit;
+      }
+      button.primary { background: #3b5bdb; border-color: #3b5bdb; }
+      button.danger { background: #a61e2b; border-color: #a61e2b; }
+      button:disabled { opacity: .4; cursor: default; }
+      #status { margin-top: 10px; font-size: 12px; color: #9aa4b2; min-height: 16px; }
+      #confirm {
+        display: none; margin-top: 12px; padding: 10px; border: 1px solid #b08900;
+        background: #2a2205; border-radius: 8px; font-size: 13px;
+      }
+      #confirm.show { display: block; }
+      #confirm .reason { margin-bottom: 8px; }
+      select {
+        background: #171b21; color: inherit; border: 1px solid #2a303a;
+        border-radius: 8px; padding: 5px 8px; font: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Skyfall <span>·</span> Windows agent</h1>
+    <textarea id="task" placeholder="Type a task… e.g. Open Settings and turn on dark mode"></textarea>
+    <div class="row">
+      <button class="primary" id="send">Send task</button>
+      <select id="mode">
+        <option value="act">Act</option>
+        <option value="guide">Guide</option>
+      </select>
+      <button class="danger" id="stop" title="Emergency stop (or press Esc twice)">Stop</button>
+    </div>
+    <div id="status">idle</div>
+    <div id="confirm">
+      <div class="reason" id="confirm-reason"></div>
+      <div class="row">
+        <button class="primary" id="approve">Approve</button>
+        <button id="deny">Deny</button>
+        <button class="danger" id="abort">Abort task</button>
+      </div>
+    </div>
+
+    <script>
+      const tauri = window.__TAURI__;
+      const invoke = tauri.core.invoke;
+      const el = (id) => document.getElementById(id);
+
+      let confirmId = null;
+
+      el("send").addEventListener("click", async () => {
+        const text = el("task").value.trim();
+        if (!text) return;
+        el("task").value = "";
+        await invoke("send_task", { text });
+      });
+
+      el("task").addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); el("send").click(); }
+      });
+
+      el("stop").addEventListener("click", () => invoke("emergency_stop"));
+
+      el("mode").addEventListener("change", (e) => invoke("set_mode", { mode: e.target.value }));
+
+      el("approve").addEventListener("click", () => respond("approve"));
+      el("deny").addEventListener("click", () => respond("deny"));
+      el("abort").addEventListener("click", () => respond("abort_task"));
+
+      async function respond(decision) {
+        if (!confirmId) return;
+        await invoke("confirm_action", { confirmId, decision });
+        hideConfirm();
+      }
+      function hideConfirm() {
+        confirmId = null;
+        el("confirm").classList.remove("show");
+      }
+
+      tauri.event.listen("status", (e) => { el("status").textContent = e.payload; });
+
+      tauri.event.listen("confirm-request", (e) => {
+        confirmId = e.payload.confirm_id;
+        el("confirm-reason").textContent = `Needs approval (${e.payload.risk_category}): ${e.payload.reason}`;
+        el("confirm").classList.add("show");
+      });
+
+      tauri.event.listen("confirm-clear", hideConfirm);
+    </script>
+  </body>
+</html>

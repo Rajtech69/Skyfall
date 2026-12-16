@@ -1,0 +1,52 @@
+[project]
+name = "skyfall"
+version = "0.1.0"
+description = "Skyfall brain: planner, safety gate and provider adapters for the Windows voice/screen agent."
+readme = "../README.md"
+authors = [{ name = "Skyfall contributors" }]
+license = { text = "MIT" }
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    # Phase 0 pins -- one line each:
+    "websockets==15.0.1",        # asyncio WebSocket server + client; pure Python, no transitive deps.
+    "jsonschema==4.25.0",        # Draft 2020-12 validation of every message on the brain side.
+    "rfc3339-validator==0.1.4",  # lets jsonschema actually check the "date-time" format.
+    "httpx==0.29.0",             # one HTTP client for every remote provider adapter (Gemini/OpenAI/Anthropic/OpenRouter).
+]
+
+[project.scripts]
+skyfall-brain = "skyfall.server:main"        # real brain entrypoint (Phase 3+ planner plugs in here)
+skyfall-fake-brain = "skyfall.fake.brain:main"  # Phase 0 scripted brain
+skyfall-fake-client = "skyfall.fake.client:main" # Phase 0 scripted client
+
+[dependency-groups]
+dev = [
+    "pytest==8.3.3",            # test runner.
+    "pytest-asyncio==0.26.0",   # async tests for the WS server.
+    "ruff==0.8.5",              # lint + format, one tool.
+    "mypy==1.13.0",             # static typing of protocol.py / server.py.
+]
+
+[build-system]
+requires = ["uv_build>=0.13.5,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv]
+python-preference = "only-managed"   # uv downloads pinned CPython 3.12; no system Python needed.
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src/skyfall/protocol.py", "src/skyfall/server.py"]

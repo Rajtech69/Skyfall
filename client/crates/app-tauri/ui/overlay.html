@@ -1,0 +1,60 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+      #stage { position: fixed; inset: 0; }
+      .dot {
+        position: absolute; width: 14px; height: 14px; border-radius: 50%;
+        background: #4c7dff; box-shadow: 0 0 12px #4c7dffcc;
+        transform: translate(-50%, -50%); pointer-events: none;
+        transition: left .25s ease, top .25s ease;
+      }
+      .box {
+        position: absolute; border: 2px solid #ffd54d; border-radius: 4px;
+        box-shadow: 0 0 10px #ffd54d88; pointer-events: none;
+      }
+      .bubble {
+        position: absolute; max-width: 340px; padding: 6px 10px;
+        background: #10131aee; color: #e8eaed; border: 1px solid #2a303a;
+        border-radius: 8px; font: 12px "Segoe UI", sans-serif; pointer-events: none;
+      }
+      .arrow { position: absolute; font-size: 20px; pointer-events: none; }
+    </style>
+  </head>
+  <body>
+    <div id="stage">
+      <div class="dot" id="dot" style="left: 50%; top: 50%"></div>
+      <div class="bubble" id="bubble" style="left: 24px; top: 24px; display: none"></div>
+    </div>
+    <script>
+      const tauri = window.__TAURI__;
+      const dot = document.getElementById("dot");
+      const bubble = document.getElementById("bubble");
+      const stage = document.getElementById("stage");
+
+      // payload: { x, y, explanation, boxes: [{x,y,w,h}], point: {x,y} }
+      tauri.event.listen("overlay-update", (e) => {
+        const p = e.payload;
+        if (p.x !== undefined) { dot.style.left = p.x + "px"; dot.style.top = p.y + "px"; }
+        if (p.explanation) {
+          bubble.style.display = "block";
+          bubble.textContent = p.explanation;
+        }
+        document.querySelectorAll(".box").forEach((n) => n.remove());
+        for (const b of p.boxes || []) {
+          const d = document.createElement("div");
+          d.className = "box";
+          Object.assign(d.style, { left: b.x + "px", top: b.y + "px", width: b.w + "px", height: b.h + "px" });
+          stage.appendChild(d);
+        }
+      });
+
+      tauri.event.listen("overlay-clear", () => {
+        bubble.style.display = "none";
+        document.querySelectorAll(".box").forEach((n) => n.remove());
+      });
+    </script>
+  </body>
+</html>

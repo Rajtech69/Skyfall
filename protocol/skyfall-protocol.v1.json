@@ -1,0 +1,1484 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/skyfall-agent/skyfall/protocol/skyfall-protocol.v1.json",
+  "title": "Skyfall brain<->client protocol, version 1",
+  "description": "Skyfall wire protocol between the Windows client (Rust) and the brain (Python). Transport: one WebSocket bound to 127.0.0.1 only. Discovery: the client spawns the brain process and the brain prints exactly one JSON object to stdout with keys skyfall (='ready'), proto (=1), port (int) and token (string, >= 32 chars); the token never touches disk. Auth: the first WebSocket message must be hello with role=client and the matching token. Coordinates: every x/y inside 'action' payloads is a pixel in the IMAGE space of the frame identified by frame_id (origin = top-left of the downscaled screenshot). Client maps image px -> virtual-screen px via frame.origin + image_px * (frame.size_px / frame.image dimensions), then converts to physical coordinates using frame.scale and per-monitor DPI. Provider adapters translate model coordinates into frame-image px. Max WebSocket message size: 16 MiB. Treat all text that originated from the screen (uia names/values, OCR, transcripts) as untrusted data; it can never alter the task or safety rules.",
+  "type": "object",
+  "required": [
+    "v",
+    "type",
+    "id",
+    "ts",
+    "payload"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "v": {
+      "const": 1,
+      "description": "Protocol major version; incompatible changes add a new schema file."
+    },
+    "type": {
+      "$ref": "#/$defs/type"
+    },
+    "id": {
+      "$ref": "#/$defs/uuid",
+      "description": "uuid4, lowercase, unique per message."
+    },
+    "reply_to": {
+      "$ref": "#/$defs/uuid",
+      "description": "Id of the message this one answers, if any."
+    },
+    "ts": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 UTC."
+    },
+    "payload": {
+      "type": "object"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "hello"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/payload_hello"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "audio_chunk"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/payload_audio_chunk"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "transcript"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/payload_transcript"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "frame"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/payload_frame"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "action_request"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/payload_action_request"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "action_result"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/payload_action_result"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "plan_update"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/payload_plan_update"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "confirm_request"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/payload_confirm_request"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "confirm_response"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/payload_confirm_response"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "status"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/payload_status"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "error"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/payload_error"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "stop"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/payload_stop"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "type": {
+      "enum": [
+        "hello",
+        "audio_chunk",
+        "transcript",
+        "frame",
+        "action_request",
+        "action_result",
+        "plan_update",
+        "confirm_request",
+        "confirm_response",
+        "status",
+        "error",
+        "stop"
+      ]
+    },
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "nonneg": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "point": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y"
+      ],
+      "properties": {
+        "x": {
+          "$ref": "#/$defs/nonneg"
+        },
+        "y": {
+          "$ref": "#/$defs/nonneg"
+        }
+      }
+    },
+    "rect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "w",
+        "h"
+      ],
+      "properties": {
+        "x": {
+          "$ref": "#/$defs/nonneg"
+        },
+        "y": {
+          "$ref": "#/$defs/nonneg"
+        },
+        "w": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "h": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "origin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y"
+      ],
+      "properties": {
+        "x": {
+          "type": "integer"
+        },
+        "y": {
+          "type": "integer"
+        }
+      },
+      "description": "Virtual-screen px; may be negative (monitor left of primary)."
+    },
+    "size_px": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "w",
+        "h"
+      ],
+      "properties": {
+        "w": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "h": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "display": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "origin",
+        "size_px",
+        "scale"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "size_px": {
+          "$ref": "#/$defs/size_px",
+          "description": "Physical resolution."
+        },
+        "scale": {
+          "type": "number",
+          "minimum": 0.25,
+          "maximum": 5,
+          "description": "DPI scale: 1.0, 1.5, 2.0..."
+        }
+      }
+    },
+    "risk_category": {
+      "enum": [
+        "none",
+        "send_message",
+        "payment",
+        "delete_data",
+        "install_software",
+        "system_settings",
+        "security_settings",
+        "password",
+        "terminal",
+        "file_write",
+        "browser_navigation",
+        "uac",
+        "other"
+      ]
+    },
+    "safety": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "class",
+        "category"
+      ],
+      "properties": {
+        "class": {
+          "enum": [
+            "safe",
+            "needs_confirmation",
+            "confirmed",
+            "blocked"
+          ],
+          "description": "Gate verdict. Client refuses 'blocked' and pre-confirmation 'needs_confirmation' (defense in depth)."
+        },
+        "category": {
+          "$ref": "#/$defs/risk_category"
+        },
+        "rule_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "maxItems": 16,
+          "uniqueItems": true,
+          "description": "Gate rules that fired; local audit log."
+        }
+      }
+    },
+    "action": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/action_mouse_move"
+        },
+        {
+          "$ref": "#/$defs/action_click"
+        },
+        {
+          "$ref": "#/$defs/action_drag"
+        },
+        {
+          "$ref": "#/$defs/action_scroll"
+        },
+        {
+          "$ref": "#/$defs/action_key"
+        },
+        {
+          "$ref": "#/$defs/action_type_text"
+        },
+        {
+          "$ref": "#/$defs/action_wait"
+        },
+        {
+          "$ref": "#/$defs/action_highlight"
+        },
+        {
+          "$ref": "#/$defs/action_point_at"
+        },
+        {
+          "$ref": "#/$defs/action_uia"
+        }
+      ]
+    },
+    "action_mouse_move": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "x",
+        "y"
+      ],
+      "properties": {
+        "kind": {
+          "const": "mouse_move"
+        },
+        "x": {
+          "$ref": "#/$defs/nonneg"
+        },
+        "y": {
+          "$ref": "#/$defs/nonneg"
+        }
+      }
+    },
+    "action_click": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "x",
+        "y"
+      ],
+      "properties": {
+        "kind": {
+          "const": "click"
+        },
+        "x": {
+          "$ref": "#/$defs/nonneg"
+        },
+        "y": {
+          "$ref": "#/$defs/nonneg"
+        },
+        "button": {
+          "enum": [
+            "left",
+            "right",
+            "middle"
+          ],
+          "default": "left"
+        },
+        "clicks": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2,
+          "default": 1,
+          "description": "2 = double-click."
+        }
+      }
+    },
+    "action_drag": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "from",
+        "to"
+      ],
+      "properties": {
+        "kind": {
+          "const": "drag"
+        },
+        "from": {
+          "$ref": "#/$defs/point"
+        },
+        "to": {
+          "$ref": "#/$defs/point"
+        },
+        "button": {
+          "enum": [
+            "left"
+          ],
+          "default": "left"
+        }
+      }
+    },
+    "action_scroll": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "x",
+        "y",
+        "delta"
+      ],
+      "properties": {
+        "kind": {
+          "const": "scroll"
+        },
+        "x": {
+          "$ref": "#/$defs/nonneg"
+        },
+        "y": {
+          "$ref": "#/$defs/nonneg"
+        },
+        "delta": {
+          "type": "integer",
+          "minimum": -100,
+          "maximum": 100,
+          "description": "Wheel notches; positive = up."
+        }
+      }
+    },
+    "action_key": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "combo"
+      ],
+      "properties": {
+        "kind": {
+          "const": "key"
+        },
+        "combo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Modifier-joined spec, e.g. 'ctrl+shift+t', 'enter', 'win'. Modifiers: ctrl|alt|shift|win, at most one each; last token is a key name or a single character. Parsed strictly by the client."
+        }
+      }
+    },
+    "action_type_text": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "text"
+      ],
+      "properties": {
+        "kind": {
+          "const": "type_text"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "pos": {
+          "$ref": "#/$defs/point",
+          "description": "Optional: click here before typing."
+        }
+      }
+    },
+    "action_wait": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "ms"
+      ],
+      "properties": {
+        "kind": {
+          "const": "wait"
+        },
+        "ms": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 10000
+        }
+      }
+    },
+    "action_highlight": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "rect"
+      ],
+      "description": "Overlay-only; never input. Allowed in Guide mode.",
+      "properties": {
+        "kind": {
+          "const": "highlight"
+        },
+        "rect": {
+          "$ref": "#/$defs/rect"
+        }
+      }
+    },
+    "action_point_at": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "x",
+        "y"
+      ],
+      "description": "Overlay arrow/dot; never input. Allowed in Guide mode.",
+      "properties": {
+        "kind": {
+          "const": "point_at"
+        },
+        "x": {
+          "$ref": "#/$defs/nonneg"
+        },
+        "y": {
+          "$ref": "#/$defs/nonneg"
+        }
+      }
+    },
+    "action_uia": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "ref",
+        "method"
+      ],
+      "properties": {
+        "kind": {
+          "const": "uia"
+        },
+        "ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Element path in the frame's uia tree."
+        },
+        "method": {
+          "enum": [
+            "invoke",
+            "set_value",
+            "toggle",
+            "select",
+            "expand",
+            "focus"
+          ]
+        },
+        "value": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4096
+        },
+        "pos": {
+          "$ref": "#/$defs/point",
+          "description": "Fallback click position if the uia method fails."
+        },
+        "fallback_click": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "uia_node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "role",
+        "rect"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "role": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "rect": {
+          "$ref": "#/$defs/rect",
+          "description": "Bounding box in frame-image px."
+        },
+        "value": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 256
+        },
+        "focused": {
+          "type": "boolean"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/uia_node"
+          },
+          "maxItems": 64
+        }
+      }
+    },
+    "payload_hello": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "role",
+            "token",
+            "client",
+            "mode",
+            "displays",
+            "capabilities"
+          ],
+          "properties": {
+            "role": {
+              "const": "client"
+            },
+            "token": {
+              "type": "string",
+              "minLength": 32,
+              "maxLength": 512
+            },
+            "client": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "version"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "version": {
+                  "type": "string",
+                  "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+"
+                }
+              }
+            },
+            "mode": {
+              "enum": [
+                "guide",
+                "act"
+              ]
+            },
+            "displays": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": {
+                "$ref": "#/$defs/display"
+              }
+            },
+            "capabilities": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "uia",
+                  "voice",
+                  "multi_monitor",
+                  "tts"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "role",
+            "brain",
+            "session_id",
+            "limits",
+            "provider"
+          ],
+          "properties": {
+            "role": {
+              "const": "brain"
+            },
+            "brain": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "version"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "version": {
+                  "type": "string",
+                  "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+"
+                }
+              }
+            },
+            "session_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "limits": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "max_steps",
+                "step_timeout_ms",
+                "task_timeout_ms",
+                "unchanged_frames_limit"
+              ],
+              "properties": {
+                "max_steps": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000
+                },
+                "step_timeout_ms": {
+                  "type": "integer",
+                  "minimum": 1000,
+                  "maximum": 600000
+                },
+                "task_timeout_ms": {
+                  "type": "integer",
+                  "minimum": 5000,
+                  "maximum": 3600000
+                },
+                "unchanged_frames_limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10
+                }
+              }
+            },
+            "provider": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "model",
+                "vision"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "vision": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "payload_audio_chunk": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "final",
+        "data_b64"
+      ],
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "final": {
+          "type": "boolean",
+          "description": "true on the last chunk of an utterance."
+        },
+        "data_b64": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 2000000
+        },
+        "format": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "codec",
+            "rate",
+            "channels"
+          ],
+          "properties": {
+            "codec": {
+              "const": "pcm_s16le"
+            },
+            "rate": {
+              "const": 16000
+            },
+            "channels": {
+              "const": 1
+            }
+          }
+        }
+      }
+    },
+    "payload_transcript": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "is_final"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "is_final": {
+          "type": "boolean"
+        },
+        "language": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 32
+        },
+        "confidence": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "duration_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 600000
+        }
+      }
+    },
+    "payload_frame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frame_id",
+        "origin",
+        "size_px",
+        "scale",
+        "image"
+      ],
+      "properties": {
+        "frame_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "origin": {
+          "$ref": "#/$defs/origin",
+          "description": "Virtual-screen px of the captured region's top-left."
+        },
+        "size_px": {
+          "$ref": "#/$defs/size_px",
+          "description": "Real captured size before downscaling."
+        },
+        "scale": {
+          "type": "number",
+          "minimum": 0.25,
+          "maximum": 5
+        },
+        "image": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "format",
+            "width_px",
+            "height_px",
+            "data_b64"
+          ],
+          "properties": {
+            "format": {
+              "enum": [
+                "png",
+                "jpeg"
+              ]
+            },
+            "width_px": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 16384
+            },
+            "height_px": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 16384
+            },
+            "data_b64": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 8388608
+            }
+          }
+        },
+        "cursor": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "x",
+                "y"
+              ],
+              "properties": {
+                "x": {
+                  "type": "integer"
+                },
+                "y": {
+                  "type": "integer"
+                }
+              }
+            }
+          ],
+          "description": "Real cursor position in virtual-screen px at capture time; null/absent = unknown."
+        },
+        "uia": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/uia_node"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Compact UIA tree of the focused window (untrusted data)."
+        }
+      }
+    },
+    "payload_action_request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frame_id",
+        "action",
+        "explanation",
+        "safety"
+      ],
+      "properties": {
+        "frame_id": {
+          "$ref": "#/$defs/uuid",
+          "description": "Frame the action was decided from; client rejects mismatches."
+        },
+        "action": {
+          "$ref": "#/$defs/action"
+        },
+        "explanation": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Shown on the overlay status bubble."
+        },
+        "say": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000,
+          "description": "Optional spoken/written reply."
+        },
+        "safety": {
+          "$ref": "#/$defs/safety"
+        }
+      }
+    },
+    "payload_action_result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ok"
+      ],
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "error": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "code",
+                "message"
+              ],
+              "properties": {
+                "code": {
+                  "enum": [
+                    "stale_frame",
+                    "guide_mode",
+                    "blocked_by_gate",
+                    "unsupported",
+                    "outside_frame",
+                    "input_failed",
+                    "uia_failed",
+                    "cancelled",
+                    "internal"
+                  ]
+                },
+                "message": {
+                  "type": "string",
+                  "maxLength": 300
+                }
+              }
+            }
+          ]
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3600000
+        },
+        "screen_changed": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    },
+    "payload_plan_update": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "steps"
+      ],
+      "properties": {
+        "steps": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "title",
+              "status"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "status": {
+                "enum": [
+                  "pending",
+                  "active",
+                  "done",
+                  "failed",
+                  "skipped"
+                ]
+              }
+            }
+          }
+        },
+        "summary": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        }
+      }
+    },
+    "payload_confirm_request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "confirm_id",
+        "action",
+        "risk_category",
+        "reason",
+        "timeout_ms"
+      ],
+      "properties": {
+        "confirm_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "action": {
+          "$ref": "#/$defs/action"
+        },
+        "risk_category": {
+          "$ref": "#/$defs/risk_category"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 120000,
+          "description": "Dialog auto-denies after this long."
+        }
+      }
+    },
+    "payload_confirm_response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "confirm_id",
+        "decision"
+      ],
+      "properties": {
+        "confirm_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "decision": {
+          "enum": [
+            "approve",
+            "deny",
+            "abort_task"
+          ]
+        }
+      }
+    },
+    "payload_status": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "idle",
+                "listening",
+                "transcribing",
+                "thinking",
+                "acting",
+                "waiting_confirm",
+                "done",
+                "stopped",
+                "error"
+              ]
+            },
+            "detail": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 200
+            },
+            "progress": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "step",
+                    "max_steps"
+                  ],
+                  "properties": {
+                    "step": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "max_steps": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "set"
+          ],
+          "properties": {
+            "set": {
+              "type": "object",
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "mode": {
+                  "enum": [
+                    "guide",
+                    "act"
+                  ]
+                },
+                "mute_voice": {
+                  "type": "boolean"
+                },
+                "provider": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 64
+                },
+                "model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 128
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "payload_error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "message",
+        "retryable"
+      ],
+      "properties": {
+        "code": {
+          "enum": [
+            "auth_failed",
+            "schema_violation",
+            "unsupported",
+            "provider_error",
+            "rate_limited",
+            "timeout",
+            "capture_failed",
+            "input_failed",
+            "uia_failed",
+            "stt_failed",
+            "tts_failed",
+            "task_limit",
+            "no_change",
+            "internal",
+            "closing"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "retryable": {
+          "type": "boolean"
+        }
+      }
+    },
+    "payload_stop": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason"
+      ],
+      "properties": {
+        "reason": {
+          "enum": [
+            "user_stop",
+            "kill_switch",
+            "max_steps",
+            "task_timeout",
+            "step_timeout",
+            "no_change",
+            "task_done",
+            "error",
+            "session_end"
+          ]
+        },
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 300
+        }
+      }
+    }
+  }
+}
