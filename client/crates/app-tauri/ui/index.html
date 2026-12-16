@@ -51,6 +51,33 @@
       <button class="danger" id="stop" title="Emergency stop (or press Esc twice)">Stop</button>
     </div>
     <div id="status">idle</div>
+
+    <details id="settings-panel" style="margin-top: 12px; font-size: 13px">
+      <summary style="cursor: pointer; color: #9aa4b2">Settings</summary>
+      <div class="row" style="flex-wrap: wrap">
+        <label>Provider
+          <select id="provider">
+            <option value="gemini">Gemini</option>
+            <option value="openai">OpenAI</option>
+            <option value="anthropic">Anthropic</option>
+            <option value="openrouter">OpenRouter</option>
+            <option value="ollama">Ollama (local)</option>
+            <option value="lmstudio">LM Studio (local)</option>
+          </select>
+        </label>
+        <label>Model <input id="model" style="width: 170px; background: #171b21; color: inherit; border: 1px solid #2a303a; border-radius: 6px; padding: 4px 6px" /></label>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="mute-voice" /> Mute spoken replies</label>
+      </div>
+      <div class="row">
+        <button id="save-settings">Save settings</button>
+        <span id="settings-note" style="color: #9aa4b2"></span>
+      </div>
+      <div style="color: #9aa4b2; margin-top: 6px">API keys are stored with
+        <code>python -m skyfall.keys set &lt;provider&gt;</code> (Windows Credential Manager).</div>
+    </details>
+
     <div id="confirm">
       <div class="reason" id="confirm-reason"></div>
       <div class="row">
@@ -97,6 +124,38 @@
       }
 
       tauri.event.listen("status", (e) => { el("status").textContent = e.payload; });
+
+      // ---- settings panel ----
+      async function loadSettings() {
+        const s = await invoke("get_settings");
+        el("provider").value = s.provider;
+        el("model").value = s.model;
+        el("mute-voice").checked = s.mute_voice;
+        el("mode").value = s.mode;
+      }
+      loadSettings();
+
+      el("save-settings").addEventListener("click", async () => {
+        const settings = {
+          mode: el("mode").value,
+          provider: el("provider").value,
+          model: el("model").value.trim() || "default",
+          mute_voice: el("mute-voice").checked,
+        };
+        try {
+          await invoke("apply_settings", { settings });
+          el("settings-note").textContent = "saved";
+          setTimeout(() => (el("settings-note").textContent = ""), 2000);
+        } catch (err) {
+          el("settings-note").textContent = String(err);
+        }
+      });
+
+      // The brain announces its real provider/model in its hello reply.
+      tauri.event.listen("brain-info", (e) => {
+        if (e.payload.provider) el("provider").value = e.payload.provider;
+        if (e.payload.model) el("model").value = e.payload.model;
+      });
 
       tauri.event.listen("confirm-request", (e) => {
         confirmId = e.payload.confirm_id;

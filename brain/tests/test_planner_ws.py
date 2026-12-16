@@ -151,7 +151,7 @@ async def test_kill_switch_over_ws(server_pair) -> None:
     await conn.send("status", {"set": {"mode": "act"}})
     ack = await conn.recv()
     assert ack["type"] == "status"
-    assert ack["payload"]["detail"] == "settings updated"
+    assert ack["payload"]["detail"].startswith("settings updated")
     assert len(provider.calls) == 1
 
 
@@ -242,7 +242,7 @@ async def test_mode_switch_applies_to_future_tasks(server_pair) -> None:
 
     await conn.send("status", {"set": {"mode": "guide"}})
     (ack,) = await conn.recv_n(1)
-    assert ack["payload"]["detail"] == "settings updated"
+    assert ack["payload"]["detail"].startswith("settings updated")
     assert planner.mode == "guide"
 
 
@@ -278,7 +278,7 @@ async def test_partial_transcript_ignored(server_pair) -> None:
     await conn.send("transcript", {"text": "turn on", "is_final": False})
     await conn.send("status", {"set": {"mute_voice": True}})
     ack = await conn.recv()
-    assert ack["payload"]["detail"] == "settings updated"  # no task output in between
+    assert ack["payload"]["detail"].startswith("settings updated")  # no task output in between
 
 
 @pytest.mark.parametrize("server_pair", [[]], indirect=True)
@@ -323,3 +323,42 @@ async def test_hello_announces_provider_and_limits() -> None:
         }
         assert reply["payload"]["limits"]["max_steps"] == 7
         assert reply["payload"]["limits"]["unchanged_frames_limit"] == 2
+
+
+# ---------- provider switching from the UI/tray ----------
+
+
+@pytest.mark.asyncio
+async def test_provider_switch_applies_to_next_task() -> None:
+    from skyfall.protocol import Session
+
+    created: list[tuple[str, str | None]] = []
+
+    def factory(name: str, model: str | None):
+        created.append((name, model))
+        return ScriptedProvider([])
+
+    brain = BrainSession(ScriptedProvider([]), provider_factory=factory)
+    session = Session()
+    settings = {"provider": "openai", "model": "gpt-4o"}
+    replies = await brain.handle(session, build("status", {"set": settings}))
+    assert created == [("openai", "gpt-4o")]
+    assert brain.provider_name == "openai"
+    assert brain.model == "gpt-4o"
+    assert replies[0]["payload"]["detail"].startswith("settings updated")
+    assert "provider openai/gpt-4o" in replies[0]["payload"]["detail"]
+
+
+@pytest.mark.asyncio
+async def test_provider_switch_failure_is_reported() -> None:
+    from skyfall.protocol import Session
+
+    def factory(name: str, model: str | None):
+        raise ValueError(f"unknown provider {name!r}")
+
+    brain = BrainSession(ScriptedProvider([]), provider_factory=factory)
+    replies = await brain.handle(Session(), build("status", {"set": {"provider": "nope"}}))
+    assert replies[0]["type"] == "error"
+    assert replies[0]["payload"]["code"] == "unsupported"
+    assert brain.provider_name == "scripted"  # unchanged
+

@@ -17,6 +17,7 @@ Message flow (brain side):
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import Any
 
 from .config import Settings
@@ -42,10 +43,14 @@ class BrainSession:
         provider: Provider,
         gate: SafetyGate | None = None,
         config: PlannerConfig | None = None,
+        provider_factory: Callable[[str, str | None], Provider] | None = None,
     ) -> None:
         self.provider = provider
         self.gate = gate or SafetyGate()
         self.config = config or PlannerConfig()
+        self.provider_factory = provider_factory
+        self.provider_name: str = getattr(provider, "name", "unknown")
+        self.model: str = getattr(provider, "model", "unknown")
         self.runner: TaskRunner | None = None
         self.mode: str = "act"
         self.latest_frame: dict[str, Any] | None = None
@@ -120,16 +125,30 @@ class BrainSession:
         settings = payload.get("set")
         if not isinstance(settings, dict):
             return [("status", {"state": "idle"})]
+        notes: list[str] = []
         if "mode" in settings:
             self.mode = settings["mode"]
             if self.runner is not None:
                 self.runner.mode = self.mode
+            notes.append(f"mode {self.mode}")
         if "mute_voice" in settings:
             self.muted = bool(settings["mute_voice"])
+            notes.append("voice muted" if self.muted else "voice on")
         if "provider" in settings or "model" in settings:
-            # Changing provider mid-session is queued for the next task.
-            log.info("provider/model change requested: %s", settings)
-        return [("status", {"state": "idle", "detail": "settings updated"})]
+            name = settings.get("provider") or self.provider_name
+            model = settings.get("model") or self.model
+            if self.provider_factory is None:
+                notes.append("provider change ignored (no factory)")
+            else:
+                try:
+                    self.provider = self.provider_factory(name, model)
+                except ValueError as exc:
+                    return [("error", {"code": "unsupported", "message": str(exc), "retryable": False})]
+                self.provider_name = name
+                self.model = model
+                notes.append(f"provider {name}/{model}")
+        summary = "settings updated: " + ", ".join(notes) if notes else "settings updated"
+        return [("status", {"state": "idle", "detail": summary})]
 
 
 async def serve(settings: Settings | None = None) -> None:
@@ -138,7 +157,11 @@ async def serve(settings: Settings | None = None) -> None:
 
     s = settings or Settings.from_env()
     provider = provider_from_settings(s)
-    brain = BrainSession(provider, config=s.planner_config())
+    brain = BrainSession(
+        provider,
+        config=s.planner_config(),
+        provider_factory=lambda name, model: create_provider(name, model),
+    )
     from .protocol import Limits
 
     cfg = s.planner_config()

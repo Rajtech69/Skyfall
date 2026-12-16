@@ -65,6 +65,61 @@ fn confirm_action(app: AppHandle, confirm_id: String, decision: String) -> Resul
     app.state::<BrainChannel>().send(env)
 }
 
+// ---------- settings (the configuration UI) ----------
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+struct AppSettings {
+    mode: String,
+    provider: String,
+    model: String,
+    mute_voice: bool,
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        Self {
+            mode: "act".into(),
+            provider: std::env::var("SKYFALL_PROVIDER").unwrap_or_else(|_| "gemini".into()),
+            model: std::env::var("SKYFALL_MODEL").unwrap_or_else(|_| "gemini-2.5-flash".into()),
+            mute_voice: true,
+        }
+    }
+}
+
+#[derive(Default)]
+struct SettingsState(std::sync::Mutex<Option<AppSettings>>);
+
+#[tauri::command]
+fn get_settings(app: AppHandle) -> AppSettings {
+    app.state::<SettingsState>()
+        .0
+        .lock()
+        .ok()
+        .and_then(|s| s.clone())
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+fn apply_settings(app: AppHandle, settings: AppSettings) -> Result<(), String> {
+    let mode = if settings.mode == "guide" { Mode::Guide } else { Mode::Act };
+    *app.state::<ClientState>().mode.lock().map_err(|_| "poisoned")? = mode;
+    app.state::<MuteFlag>().set(settings.mute_voice);
+    let env = Envelope::new(
+        MsgType::Status,
+        Payload::Status(StatusPayload::Set(StatusSetPayload {
+            set: SettingsSet {
+                mode: Some(mode),
+                mute_voice: Some(settings.mute_voice),
+                provider: Some(settings.provider.clone()),
+                model: Some(settings.model.clone()),
+            },
+        })),
+    );
+    app.state::<BrainChannel>().send(env)?;
+    *app.state::<SettingsState>().0.lock().map_err(|_| "poisoned")? = Some(settings);
+    Ok(())
+}
+
 #[tauri::command]
 fn emergency_stop(app: AppHandle) {
     // Release the microphone immediately, then stop the brain.
@@ -145,7 +200,15 @@ fn main() {
         .manage(VoiceHandle::default())
         .manage(TtsHandle::default())
         .manage(MuteFlag::default())
-        .invoke_handler(tauri::generate_handler![send_task, set_mode, confirm_action, emergency_stop])
+        .manage(SettingsState::default())
+        .invoke_handler(tauri::generate_handler![
+            send_task,
+            set_mode,
+            confirm_action,
+            emergency_stop,
+            get_settings,
+            apply_settings
+        ])
         .setup(|app| {
             let _overlay = overlay::create(app)?;
 

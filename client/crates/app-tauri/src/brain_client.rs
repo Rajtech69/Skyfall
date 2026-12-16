@@ -361,6 +361,15 @@ async fn handle_inbound(
     match env.payload {
         Payload::Hello(Hello::Brain(brain)) => {
             let _ = app.emit(
+                "brain-info",
+                serde_json::json!({
+                    "provider": brain.provider.name,
+                    "model": brain.provider.model,
+                    "vision": brain.provider.vision,
+                    "session": brain.session_id.to_string(),
+                }),
+            );
+            let _ = app.emit(
                 "status",
                 format!("brain ready · {} · {}", brain.provider.name, brain.provider.model),
             );

@@ -46,6 +46,9 @@ The shell spawns the brain (default command `skyfall-brain`, or set
 ## 4. Use it
 
 - Type a task in the window (voice input later) and press Send.
+- The **Settings** panel in the window: switch provider/model, mute spoken
+  replies, Guide/Act mode. API keys never go through the UI: they stay in
+  Windows Credential Manager via `python -m skyfall.keys`.
 - Tray icon: switch Guide/Act, mute spoken replies, quit.
 - `Ctrl+Alt+Space` = push-to-talk. `Esc` twice = emergency stop.
 

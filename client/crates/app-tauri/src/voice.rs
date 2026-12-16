@@ -47,6 +47,10 @@ impl MuteFlag {
         self.0.store(now, Ordering::Relaxed);
         now
     }
+
+    pub fn set(&self, muted: bool) {
+        self.0.store(muted, Ordering::Relaxed);
+    }
 }
 
 // ---------- capture ----------
