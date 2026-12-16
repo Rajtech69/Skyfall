@@ -49,3 +49,14 @@ def store_api_key(provider: str, key: str) -> bool:
         return True
     except Exception:  # noqa: BLE001
         return False
+
+
+def delete_api_key(provider: str) -> bool:
+    """Remove a stored key. Returns False if nothing was stored or unavailable."""
+    try:
+        import keyring
+
+        keyring.delete_password(SERVICE, provider)
+        return True
+    except Exception:  # noqa: BLE001
+        return False

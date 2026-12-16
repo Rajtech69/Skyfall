@@ -213,14 +213,22 @@ def test_parse_response_body_rejects_bad_shapes(body: dict) -> None:
 
 
 def test_env_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
-    assert get_api_key("gemini") is None
-    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
-    assert get_api_key("gemini") == "test-key"
+    # A made-up provider name: nothing can be stored for it in Credential Manager.
+    monkeypatch.delenv("FAKEPROV_API_KEY", raising=False)
+    assert get_api_key("fakeprov") is None
+    monkeypatch.setenv("FAKEPROV_API_KEY", "test-key")
+    assert get_api_key("fakeprov") == "test-key"
 
 
 def test_google_api_key_alias(monkeypatch: pytest.MonkeyPatch) -> None:
+    # No stored key must shadow the env var, even on a machine with one.
+    monkeypatch.setattr("keyring.get_password", lambda *a: None)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setenv("GOOGLE_API_KEY", "alias-key")
     assert get_api_key("gemini") == "alias-key"
+
+
+def test_credential_manager_wins_over_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("keyring.get_password", lambda service, provider: "from-vault")
+    monkeypatch.setenv("GEMINI_API_KEY", "from-env")
+    assert get_api_key("gemini") == "from-vault"

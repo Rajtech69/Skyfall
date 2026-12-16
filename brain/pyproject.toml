@@ -12,6 +12,7 @@ dependencies = [
     "jsonschema==4.25.0",        # Draft 2020-12 validation of every message on the brain side.
     "rfc3339-validator==0.1.4",  # lets jsonschema actually check the "date-time" format.
     "httpx==0.29.0",             # one HTTP client for every remote provider adapter (Gemini/OpenAI/Anthropic/OpenRouter).
+    "keyring==25.7.0",           # stores API keys in Windows Credential Manager, never in files.
 ]
 
 [project.scripts]
