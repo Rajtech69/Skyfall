@@ -15,7 +15,7 @@ use skyfall_core::coords::DisplayInfo;
 use skyfall_protocol::{SizePx, VirtualPoint};
 use windows::core::{Interface, BOOL};
 use windows::Win32::Foundation::{LPARAM, RECT, TRUE};
-use windows::Win32::Graphics::Direct3D::{D3D_DRIVER_TYPE_HARDWARE, D3D_FEATURE_LEVEL};
+use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_HARDWARE;
 use windows::Win32::Graphics::Direct3D11::{
     D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext, ID3D11Texture2D, D3D11_CPU_ACCESS_READ,
     D3D11_MAP_READ, D3D11_MAPPED_SUBRESOURCE, D3D11_SDK_VERSION, D3D11_TEXTURE2D_DESC,
@@ -91,19 +91,18 @@ struct D3d {
 fn create_d3d() -> Result<D3d, CaptureError> {
     let mut device: Option<ID3D11Device> = None;
     let mut context: Option<ID3D11DeviceContext> = None;
-    let mut level = D3D_FEATURE_LEVEL::default();
-    let levels = [D3D_FEATURE_LEVEL::default()];
     // SAFETY: standard D3D11 device creation; all out params are valid locals.
+    // pFeatureLevels = None lets D3D11 pick the highest supported level.
     unsafe {
         D3D11CreateDevice(
             None,
             D3D_DRIVER_TYPE_HARDWARE,
             Default::default(),
             Default::default(),
-            Some(&levels),
+            None,
             D3D11_SDK_VERSION,
             Some(&mut device),
-            Some(&mut level),
+            None,
             Some(&mut context),
         )
         .map_err(|e| CaptureError::Failed(format!("D3D11CreateDevice: {e}")))?;

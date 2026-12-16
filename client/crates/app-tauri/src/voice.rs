@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use base64::Engine as _;
 use skyfall_audio::wasapi::WasapiSource;
-use skyfall_audio::Tts;
+use skyfall_audio::{AudioSource, Tts};
 use skyfall_protocol::envelope::{Envelope, MsgType};
 use skyfall_protocol::payload::{AudioChunk, Payload};
 use tauri::{AppHandle, Emitter, Manager};
@@ -57,7 +57,9 @@ impl MuteFlag {
 
 pub fn spawn_capture_thread(app: AppHandle) {
     let (tx, rx) = mpsc::channel::<VoiceCmd>();
-    std::thread::spawn(move || capture_loop(app, rx));
+    let thread_app = app.clone();
+    std::thread::spawn(move || capture_loop(thread_app, rx));
+    *app.state::<VoiceHandle>().0.lock().expect("poisoned") = Some(tx);
 }
 
 pub fn set_capture(app: &AppHandle, cmd: VoiceCmd) {

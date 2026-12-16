@@ -77,36 +77,52 @@ pub enum ChordError {
 }
 
 /// Parse a chord string. Strict: unknown tokens are errors, never guesses.
+///
+/// The plus key itself is written `+` (alone) or as a trailing `++`
+/// (`ctrl++` = Ctrl + '+'); a single trailing `+` is a typo and rejected.
 pub fn parse_chord(s: &str) -> Result<KeyChord, ChordError> {
     let s = s.trim();
     if s.is_empty() {
         return Err(ChordError::Empty);
     }
-    let mut mods: Vec<Modifier> = Vec::new();
-    let tokens: Vec<&str> = s.split('+').map(str::trim).collect();
-    let (last, all_but_last) = tokens.split_last().expect("non-empty split");
-    for tok in all_but_last {
-        let m = match tok.to_ascii_lowercase().as_str() {
-            "ctrl" | "control" => Modifier::Ctrl,
-            "alt" => Modifier::Alt,
-            "shift" => Modifier::Shift,
-            "win" | "meta" | "super" => Modifier::Win,
-            other => {
-                if is_modifier_like(other) {
-                    return Err(ChordError::DuplicateModifier(other.to_string()));
-                }
-                return Err(ChordError::UnknownModifier(other.to_string()));
-            }
-        };
-        if mods.contains(&m) {
-            return Err(ChordError::DuplicateModifier(tok.to_string()));
+    let (mods_part, key_token): (&str, &str) = if s == "+" {
+        ("", "+")
+    } else if let Some(mods) = s.strip_suffix("++") {
+        (mods, "+")
+    } else if s.ends_with('+') {
+        return Err(ChordError::MissingKey(s.to_string()));
+    } else {
+        match s.rfind('+') {
+            Some(idx) => (&s[..idx], &s[idx + 1..]),
+            None => ("", s),
         }
-        mods.push(m);
+    };
+
+    let mut mods: Vec<Modifier> = Vec::new();
+    if !mods_part.trim().is_empty() {
+        for tok in mods_part.split('+').map(str::trim) {
+            let m = match tok.to_ascii_lowercase().as_str() {
+                "ctrl" | "control" => Modifier::Ctrl,
+                "alt" => Modifier::Alt,
+                "shift" => Modifier::Shift,
+                "win" | "meta" | "super" => Modifier::Win,
+                other => {
+                    if is_modifier_like(other) {
+                        return Err(ChordError::DuplicateModifier(other.to_string()));
+                    }
+                    return Err(ChordError::UnknownModifier(other.to_string()));
+                }
+            };
+            if mods.contains(&m) {
+                return Err(ChordError::DuplicateModifier(tok.to_string()));
+            }
+            mods.push(m);
+        }
     }
-    if last.is_empty() || is_modifier_like(&last.to_ascii_lowercase()) {
+    if key_token.is_empty() || is_modifier_like(&key_token.to_ascii_lowercase()) {
         return Err(ChordError::MissingKey(s.to_string()));
     }
-    let key = parse_key(last)?;
+    let key = parse_key(key_token.trim())?;
     Ok(KeyChord::with(&mods, key))
 }
 
@@ -199,6 +215,16 @@ mod tests {
         assert_eq!(parse_chord("A").unwrap().key, Key::Char('A'));
         assert_eq!(parse_chord("+").unwrap().key, Key::Char('+'));
         assert_eq!(parse_chord("?") .unwrap().key, Key::Char('?'));
+    }
+
+    #[test]
+    fn plus_key_with_modifiers() {
+        let c = parse_chord("ctrl++").unwrap();
+        assert_eq!(c.key, Key::Char('+'));
+        assert!(c.has(Modifier::Ctrl));
+        let c = parse_chord("ctrl+shift++").unwrap();
+        assert_eq!(c.key, Key::Char('+'));
+        assert!(c.has(Modifier::Ctrl) && c.has(Modifier::Shift));
     }
 
     #[test]

@@ -12,7 +12,7 @@ use std::sync::Mutex;
 
 use base64::Engine as _;
 use futures_util::{SinkExt, StreamExt};
-use serde_json::{json, Value};
+use serde_json::Value;
 use skyfall_capture::{ScreenCapturer, Win32Capturer};
 use skyfall_core::coords::{DisplayInfo, FrameMeta};
 use skyfall_core::safety::{client_may_execute, ClientVerdict, RefusalReason};
@@ -457,9 +457,13 @@ async fn handle_inbound(
             let _ = app.emit("confirm-clear", ());
         }
         Payload::Error(e) => {
-            let _ = app.emit("status", format!("brain error: {} ({})", e.message, e.code));
+            let _ = app.emit("status", format!("brain error: {} ({:?})", e.message, e.code));
         }
-        Payload::AudioChunk(_) | Payload::ActionResult(_) | Payload::ConfirmResponse(_) => {}
+        Payload::Hello(Hello::Client(_))
+        | Payload::AudioChunk(_)
+        | Payload::ActionResult(_)
+        | Payload::ConfirmResponse(_)
+        | Payload::Frame(_) => {}
     }
     Ok(())
 }
