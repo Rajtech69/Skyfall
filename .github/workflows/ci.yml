@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: # lets you trigger a Windows installer build by hand
+
+jobs:
+  brain:
+    name: Brain (Python 3.12)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -e brain/ pytest==8.3.3 pytest-asyncio==0.26.0 ruff==0.8.5 mypy==1.13.0 types-jsonschema==4.26.0.20261006 keyring==25.7.0 httpx==0.29.0
+      - name: Tests
+        run: python -m pytest brain/tests -q
+      - name: Lint
+        run: ruff check brain/src brain/tests
+      - name: Typecheck
+        run: mypy brain/src/skyfall/protocol.py brain/src/skyfall/server.py
+
+  client:
+    name: Client (Rust)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Check
+        working-directory: client
+        run: cargo check --workspace --all-targets
+      - name: Tests
+        working-directory: client
+        run: cargo test --workspace
+
+  package:
+    name: Windows installer (MSI + NSIS)
+    # Builds the app on a runner without the local App Control policy and
+    # uploads the installers as downloadable artifacts.
+    needs: [brain, client]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+      - name: Build installers
+        working-directory: client/crates/app-tauri
+        run: cargo tauri build
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: skyfall-windows-installers
+          path: |
+            client/target/release/bundle/msi/*.msi
+            client/target/release/bundle/nsis/*.exe
+          if-no-files-found: warn
