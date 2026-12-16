@@ -4,9 +4,13 @@ set shell := ["pwsh", "-NoProfile", "-Command"]
 
 py := "brain/.venv/Scripts/python.exe"
 
-# Start the scripted fake brain (Phase 0)
+# Start the scripted fake brain (Phase 0 transport double)
 dev:
 	& {{py}} -m skyfall.fake.brain
+
+# Start the real brain (planner + configured provider)
+brain:
+	& {{py}} -m skyfall.planner
 
 # Run every test suite
 test:

@@ -17,6 +17,14 @@ docs/                              # README, ARCHITECTURE, SAFETY, ADDING_A_PROV
 justfile                           # dev / test / lint / build / package
 ```
 
+## See it
+
+![Skyfall overlay illustration](assets/overlay-demo.svg)
+
+*Illustration of the overlay: the cursor glides to the target, the element is
+highlighted, and risky actions raise an Approve/Deny/Abort bubble. A real GIF
+recording will replace this after the first desktop run.*
+
 ## Status
 
 - **Protocol v1**: full JSON schema for all 12 message types, validated on both

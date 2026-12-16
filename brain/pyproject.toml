@@ -24,7 +24,8 @@ dev = [
     "pytest==8.3.3",            # test runner.
     "pytest-asyncio==0.26.0",   # async tests for the WS server.
     "ruff==0.8.5",              # lint + format, one tool.
-    "mypy==1.13.0",             # static typing of protocol.py / server.py.
+    "mypy==1.13.0",            # static typing of protocol.py / server.py.
+    "types-jsonschema==4.26.0.20261006",  # type stubs for jsonschema (mypy).
 ]
 
 [build-system]
