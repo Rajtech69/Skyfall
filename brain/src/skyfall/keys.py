@@ -22,9 +22,7 @@ PROVIDERS = ("gemini", "openai", "anthropic", "openrouter", "groq", "ollama", "l
 
 
 def _mask(key: str) -> str:
-    if len(key) <= 8:
-        return "*" * len(key)
-    return f"{key[:4]}…{key[-4:]} ({len(key)} chars)"
+    return f"******** ({len(key)} chars)"
 
 
 def main(argv: list[str] | None = None) -> int:

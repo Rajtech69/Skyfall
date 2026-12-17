@@ -71,6 +71,8 @@ def context_from_frame(frame: dict[str, Any]) -> GateContext:
             ctx.password_field_focused = True
         if "user account control" in blob or role == "uac":
             ctx.uac_visible = True
+        if any(t in blob for t in ("administrator", "elevated", "run as admin")):
+            ctx.elevated_window = True
         if any(t in blob for t in ("terminal", "command prompt", "powershell", "cmd.exe", "windows terminal")):
             ctx.terminal_focused = True
         if any(t in blob for t in ("outlook", "mail", "slack", "teams", "discord", "whatsapp", "messenger")):

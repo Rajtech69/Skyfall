@@ -89,7 +89,7 @@ class GateContext:
 _INPUT_KINDS = {"click", "key", "type_text", "drag", "scroll", "uia"}
 
 #: Key combos that open high-risk surfaces by themselves.
-_DANGEROUS_COMBOS = ("win+r", "ctrl+shift+esc", "ctrl+alt+delete", "win+x")
+_DANGEROUS_COMBOS = frozenset(("win+r", "ctrl+shift+esc", "ctrl+alt+delete", "win+x"))
 
 
 class SafetyGate:
@@ -112,7 +112,7 @@ class SafetyGate:
             confirm.append((CAT_PAYMENT, "confirm_payment"))
         if kind in {"type_text", "key"} and ctx.messaging_ui:
             confirm.append((CAT_SEND_MESSAGE, "confirm_send_message"))
-        if kind == "key" and any(c in action.get("combo", "").lower() for c in _DANGEROUS_COMBOS):
+        if kind == "key" and action.get("combo", "").strip().lower() in _DANGEROUS_COMBOS:
             confirm.append((CAT_SYSTEM_SETTINGS, "confirm_system_combo"))
         if kind in {"type_text", "key"} and ctx.terminal_focused:
             confirm.append((CAT_TERMINAL, "confirm_terminal_input"))
