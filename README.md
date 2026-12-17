@@ -25,6 +25,11 @@ justfile                           # dev / test / lint / build / package
 highlighted, and risky actions raise an Approve/Deny/Abort bubble. A real GIF
 recording will replace this after the first desktop run.*
 
+The overlay cursor itself is a set of 14 animated cursor states (idle,
+listening, thinking, working, paused, done, error and variants) shipped in
+`client/crates/app-tauri/ui/cursor-pack/` -- open `cursor-pack/index.html` for
+the live gallery. See [docs/CURSOR-ANIMATIONS.md](docs/CURSOR-ANIMATIONS.md).
+
 ## Status
 
 - **Protocol v1**: full JSON schema for all 12 message types, validated on both

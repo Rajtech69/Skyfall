@@ -186,10 +186,12 @@ fn main() {
                     ShortcutState::Pressed => {
                         // Push-to-talk: stream the mic to the brain.
                         voice::set_capture(app, VoiceCmd::Start);
+                        let _ = app.emit("overlay-state", "listening");
                         let _ = app.emit("push-to-talk", shortcut.to_string());
                     }
                     ShortcutState::Released => {
                         voice::set_capture(app, VoiceCmd::Stop);
+                        let _ = app.emit("overlay-state", "idle");
                         let _ = app.emit("push-to-talk-release", shortcut.to_string());
                     }
                 })

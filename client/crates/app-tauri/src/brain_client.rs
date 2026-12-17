@@ -24,6 +24,29 @@ use skyfall_protocol::uia::UiaNode;
 use skyfall_uia::{UiaReader, Win32UiaReader};
 
 use crate::voice;
+
+/// Map a brain status to one of the cursor animation states.
+fn cursor_state_for_status(state: StatusState) -> &'static str {
+    match state {
+        StatusState::Idle => "idle",
+        StatusState::Listening => "listening",
+        StatusState::Transcribing | StatusState::Thinking => "thinking",
+        StatusState::Acting => "working",
+        StatusState::WaitingConfirm => "paused",
+        StatusState::Done => "done",
+        StatusState::Stopped => "idle",
+        StatusState::Error => "error",
+    }
+}
+
+/// Map a stop reason to a cursor animation state.
+fn cursor_state_for_stop(reason: StopReason) -> &'static str {
+    match reason {
+        StopReason::TaskDone => "done",
+        StopReason::UserStop | StopReason::KillSwitch | StopReason::SessionEnd => "idle",
+        _ => "error",
+    }
+}
 use tauri::{AppHandle, Emitter, Manager};
 use tokio_tungstenite::tungstenite::Message;
 use uuid::Uuid;
@@ -376,6 +399,7 @@ async fn handle_inbound(
         }
         Payload::Status(status) => match status {
             StatusPayload::State(s) => {
+                let _ = app.emit("overlay-state", cursor_state_for_status(s.state));
                 let _ = app.emit("status", format!("{:?}{}", s.state, s.detail.map(|d| format!(" · {d}")).unwrap_or_default()));
             }
             StatusPayload::Set(set) => {
@@ -391,6 +415,7 @@ async fn handle_inbound(
             let _ = app.emit("transcript", t);
         }
         Payload::ConfirmRequest(c) => {
+            let _ = app.emit("overlay-state", "paused");
             let _ = app.emit("confirm-request", c);
         }
         Payload::ActionRequest(req) => {
@@ -453,10 +478,12 @@ async fn handle_inbound(
             }
         }
         Payload::Stop(stop) => {
+            let _ = app.emit("overlay-state", cursor_state_for_stop(stop.reason));
             let _ = app.emit("status", format!("stopped: {:?}", stop.reason));
             let _ = app.emit("confirm-clear", ());
         }
         Payload::Error(e) => {
+            let _ = app.emit("overlay-state", "error");
             let _ = app.emit("status", format!("brain error: {} ({:?})", e.message, e.code));
         }
         Payload::Hello(Hello::Client(_))

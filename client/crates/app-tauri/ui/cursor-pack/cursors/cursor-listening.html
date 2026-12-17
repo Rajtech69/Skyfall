@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skyfall cursor: Listening</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:transparent}
+.sf-cursor{--c:#5CC8FF;position:relative;width:128px;height:128px;color:var(--c)}
+.ring{position:absolute;inset:-24%;border-radius:50%;border:2px solid var(--c);box-shadow:0 0 12px rgba(92,200,255,.35),inset 0 0 10px rgba(92,200,255,.2);opacity:0;animation:ring 2.1s cubic-bezier(.18,.68,.32,1) infinite}
+.ring:nth-child(2){animation-delay:.7s}
+.ring:nth-child(3){animation-delay:1.4s}
+.halo{position:absolute;inset:4%;border-radius:50%;background:transparent 0%,transparent 70%);filter:blur(6px);animation:halo 1.05s ease-in-out infinite alternate}
+.sf-cursor svg{position:relative;width:100%;height:100%;overflow:visible;transform-origin:38% 42%;filter:drop-shadow(0 0 14px rgba(92,200,255,.62));animation:listen 1.05s cubic-bezier(.4,0,.2,1) infinite}
+.body{fill:url(#g-listen);stroke:#fff;stroke-width:3;stroke-linejoin:round}
+.gloss{fill:#fff;opacity:.34;animation:glossPulse 1.05s ease-in-out infinite}
+.tip-dot{fill:#fff;opacity:0;filter:drop-shadow(0 0 6px #fff);animation:tip 1.05s ease-in-out infinite}
+.pill{position:absolute;left:76%;top:74%;display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;background:rgba(9,14,38,.88);backdrop-filter:blur(8px);border:1px solid color-mix(in srgb,var(--c) 42%,transparent);box-shadow:0 6px 18px rgba(0,0,0,.42),0 0 12px color-mix(in srgb,var(--c) 18%,transparent);color:#EEF2FF;font:600 12px/1 system-ui,-apple-system,sans-serif;letter-spacing:.01em;white-space:nowrap;pointer-events:none;user-select:none}
+.eq{display:inline-flex;align-items:center;gap:2px;height:10px}
+.eq i{width:2px;height:4px;border-radius:2px;background:var(--c);box-shadow:0 0 6px var(--c);animation:eq .85s ease-in-out infinite}
+.eq i:nth-child(2){animation-delay:.18s}
+.eq i:nth-child(3){animation-delay:.36s}
+@keyframes ring{
+  0%{transform:scale(.58);opacity:.85;border-width:2.5px}
+  65%{opacity:.28}
+  100%{transform:scale(1.62);opacity:0;border-width:1px}
+}
+@keyframes halo{0%{transform:scale(.88);opacity:.45}100%{transform:scale(1.16);opacity:.95}}
+@keyframes listen{
+  0%,100%{transform:scale(1) rotate(0deg)}
+  32%{transform:scale(1.075,.95) rotate(-3deg)}
+  58%{transform:scale(.97,1.04) rotate(1.5deg)}
+}
+@keyframes glossPulse{0%,100%{opacity:.26}35%{opacity:.52}}
+@keyframes tip{0%,100%{opacity:.25;transform:scale(.8)}35%{opacity:1;transform:scale(1.3)}}
+@keyframes eq{0%,100%{height:3px;opacity:.65}50%{height:10px;opacity:1}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* Keep the listening cue recognizable without animated sound waves. */
+@media (prefers-reduced-motion: reduce) {
+  .ring { opacity: .28 !important; transform: scale(1) !important; }
+  .halo { opacity: .48 !important; transform: none !important; }
+  .tip-dot { opacity: 1 !important; }
+  .pill { opacity: 1 !important; }
+}
+
+</style>
+</head>
+<body>
+<!-- Skyfall cursor: Listening. Harmonic acoustic rings, rhythmic lean-in, and a compact bottom-right Listening pill. -->
+<div class="sf-cursor" role="img" aria-label="Skyfall cursor, listening">
+  <i class="ring"></i><i class="ring"></i><i class="ring"></i>
+  <i class="halo"></i>
+  <svg viewBox="0 0 64 64" aria-hidden="true">
+    <defs><linearGradient id="g-listen" x1="12%" y1="8%" x2="86%" y2="92%"><stop offset="0%" stop-color="#99E5FF"/><stop offset="55%" stop-color="#5CC8FF"/><stop offset="100%" stop-color="#2F9CE8"/></linearGradient><clipPath id="clip-listen"><path d="M10 6 L50 22 Q56 25 52 31 L44 40 Q40 52 28 54 Q14 54 12 40 Z"/></clipPath></defs>
+    <path class="body" d="M10 6 L50 22 Q56 25 52 31 L44 40 Q40 52 28 54 Q14 54 12 40 Z"/>
+    <g clip-path="url(#clip-listen)">
+      <ellipse class="gloss" cx="25" cy="34" rx="7.5" ry="9.5" transform="rotate(38 25 34)"/>
+    </g>
+    <circle class="tip-dot" cx="10.5" cy="6.5" r="2.2" style="transform-box:fill-box;transform-origin:center"/>
+  </svg>
+  <div class="pill"><span class="eq"><i></i><i></i><i></i></span>Listening</div>
+</div>
+</body>
+</html>

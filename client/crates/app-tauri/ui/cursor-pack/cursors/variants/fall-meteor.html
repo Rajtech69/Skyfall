@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skyfall cursor: Fall to target, meteor</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#070B1F}
+.stage{--c:#5CC8FF;position:relative;width:420px;height:300px;overflow:hidden;border-radius:16px;background:linear-gradient(180deg,#050817 0%,#12194A 56%,#372875 84%,#764BA8 100%);box-shadow:inset 0 0 0 1px rgba(139,123,255,.22)}
+.world{position:absolute;inset:0;animation:shake 5s ease-out infinite}
+.st i{position:absolute;width:2px;height:2px;border-radius:50%;background:#fff;opacity:.7;animation:twinkle 2.4s ease-in-out infinite}
+.st i:nth-child(odd){animation-delay:.9s}
+.st i:nth-child(3n){width:3px;height:3px;box-shadow:0 0 6px #fff;animation-delay:1.6s}
+.pad{position:absolute;left:184px;top:210px;width:156px;height:26px;border-radius:50%;background:transparent,rgba(92,200,255,.3) 48%,transparent 72%);opacity:.35;animation:padglow 5s ease-out infinite}
+.tail{position:absolute;inset:0;overflow:visible}
+.tail .outer{fill:none;stroke:url(#g-outer);stroke-width:20;stroke-linecap:round;stroke-dasharray:.46 2;filter:blur(6px);animation:trace 5s infinite}
+.tail .core{fill:none;stroke:url(#g-core);stroke-width:8;stroke-linecap:round;stroke-dasharray:.42 2;filter:blur(1px);animation:trace 5s infinite}
+.fly{position:absolute;left:0;top:0;width:50px;height:50px;color:var(--c);offset-path:path("M28 -40 C92 44 212 132 262 220");offset-anchor:16% 9%;offset-rotate:0deg;opacity:0;animation:fall 5s infinite;filter:drop-shadow(0 0 18px #7AE0FF)}
+.fly svg{width:100%;height:100%;overflow:visible;transform-origin:16% 9%;animation:squash 5s infinite}
+.body{fill:url(#g-meteor);stroke:#fff;stroke-width:3;stroke-linejoin:round}
+.gloss{fill:#fff;opacity:.38}
+.shock{position:absolute;left:262px;top:224px;width:60px;height:18px;margin:-9px -30px;border-radius:50%;border:3px solid #99E8FF;box-shadow:0 0 14px var(--c);opacity:0;animation:wide 5s cubic-bezier(.14,.84,.36,1) infinite}
+.shock+.shock{animation-delay:.16s;border-color:#B7A8FF}
+.debris i{position:absolute;left:262px;top:220px;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#D6F6FF;box-shadow:0 0 8px var(--c);opacity:0;animation:debris 5s cubic-bezier(.16,.84,.44,1) infinite}
+.flash{position:absolute;inset:0;background:transparent 45%,transparent 80%);opacity:0;animation:flash 5s ease-out infinite}
+.pill{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:999px;background:rgba(9,14,38,.88);backdrop-filter:blur(8px);border:1px solid color-mix(in srgb,var(--c) 40%,transparent);box-shadow:0 6px 18px rgba(0,0,0,.42),0 0 12px color-mix(in srgb,var(--c) 16%,transparent);color:#EEF2FF;font:600 12px/1 system-ui,-apple-system,sans-serif;letter-spacing:.01em;white-space:nowrap;pointer-events:none;user-select:none}
+.pill{opacity:0;animation:tag 5s cubic-bezier(.22,1,.36,1) infinite}
+.pill i{width:7px;height:7px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c)}
+@keyframes twinkle{0%,100%{opacity:.35;transform:scale(.85)}50%{opacity:1;transform:scale(1.2)}}
+@keyframes fall{
+  0%{offset-distance:0%;opacity:0}
+  6%{offset-distance:0%;opacity:1;animation-timing-function:cubic-bezier(.62,0,.92,.42)}
+  37%,90%{offset-distance:100%;opacity:1}
+  100%{offset-distance:100%;opacity:0}
+}
+@keyframes trace{
+  0%,6%{stroke-dashoffset:.46;opacity:1;animation-timing-function:cubic-bezier(.62,0,.92,.42)}
+  37%{stroke-dashoffset:-.54;opacity:1}
+  47%,100%{stroke-dashoffset:-.54;opacity:0}
+}
+@keyframes squash{
+  0%,6%{transform:scale(.84,1.22) rotate(-14deg)}
+  35%{transform:scale(.76,1.36) rotate(-18deg)}
+  38%{transform:scale(1.36,.68) rotate(4deg)}
+  45%{transform:scale(.94,1.08) rotate(-1deg)}
+  52%,100%{transform:scale(1) rotate(0deg)}
+}
+@keyframes flash{0%,36%{opacity:0}38%{opacity:.85}50%,100%{opacity:0}}
+@keyframes shake{
+  0%,37%,54%,100%{transform:none}
+  39%{transform:translate(-7px,5px) rotate(-.6deg)}
+  42%{transform:translate(6px,-4px) rotate(.5deg)}
+  45%{transform:translate(-4px,3px) rotate(-.3deg)}
+  48%{transform:translate(3px,-2px)}
+  51%{transform:translate(-1.5px,1px)}
+}
+@keyframes wide{0%,36%{opacity:0;transform:scale(.25)}38%{opacity:1}68%,100%{opacity:0;transform:scale(6)}}
+@keyframes debris{0%,37%{opacity:0;transform:translate(0,0) scale(.6)}40%{opacity:1;transform:translate(var(--x1),var(--y1)) scale(1.1)}60%,100%{opacity:0;transform:translate(var(--x2),var(--y2)) scale(0)}}
+@keyframes padglow{0%,35%{opacity:.35;transform:scale(.9)}39%{opacity:1;transform:scale(1.35)}82%{opacity:.75;transform:scale(1.05)}100%{opacity:.35;transform:scale(.9)}}
+@keyframes tag{0%,42%{opacity:0;transform:translate(-50%,8px) scale(.92)}50%,88%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-2px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.pill{opacity:1}}
+
+@media (max-width: 430px) { .stage { transform: scale(.9); transform-origin: center; } }
+@media (max-width: 380px) { .stage { transform: scale(.82); } }
+@media (max-width: 340px) { .stage { transform: scale(.72); } }
+@media (prefers-reduced-motion: reduce) {
+  .fly { opacity: 1 !important; offset-distance: 100% !important; }
+  .tail, .flash, .shock, .debris { display: none !important; }
+  .pill { opacity: 1 !important; }
+}
+
+</style>
+</head>
+<body>
+<!-- Skyfall cursor: Fall to target, meteor. Steep atmospheric dive with dual-layer plasma trail, impact flash, camera shake, debris, shockwaves, and a Clicked toast. -->
+<div class="stage" role="img" aria-label="Skyfall cursor crashing down like a meteor">
+  <div class="world">
+    <div class="st">
+      <i style="left:8%;top:10%"></i><i style="left:22%;top:30%"></i><i style="left:38%;top:8%"></i>
+      <i style="left:55%;top:22%"></i><i style="left:70%;top:10%"></i><i style="left:86%;top:34%"></i>
+      <i style="left:92%;top:12%"></i><i style="left:14%;top:52%"></i><i style="left:78%;top:56%"></i>
+      <i style="left:46%;top:40%"></i><i style="left:64%;top:36%"></i>
+    </div>
+    <div class="pad"></div>
+    <svg class="tail" viewBox="0 0 420 300" aria-hidden="true">
+      <defs>
+        <linearGradient id="g-outer" gradientUnits="userSpaceOnUse" x1="28" y1="-40" x2="262" y2="220">
+          <stop offset="0%" stop-color="#8B7BFF" stop-opacity="0"/>
+          <stop offset="65%" stop-color="#5CC8FF" stop-opacity=".6"/>
+          <stop offset="100%" stop-color="#C9F4FF" stop-opacity=".95"/>
+        </linearGradient>
+        <linearGradient id="g-core" gradientUnits="userSpaceOnUse" x1="28" y1="-40" x2="262" y2="220">
+          <stop offset="0%" stop-color="#5CC8FF" stop-opacity="0"/>
+          <stop offset="70%" stop-color="#9BE8FF" stop-opacity=".9"/>
+          <stop offset="100%" stop-color="#FFFFFF"/>
+        </linearGradient>
+      </defs>
+      <path class="outer" pathLength="1" d="M28 -40 C92 44 212 132 262 220"/>
+      <path class="core" pathLength="1" d="M28 -40 C92 44 212 132 262 220"/>
+    </svg>
+    <i class="shock"></i><i class="shock"></i>
+    <div class="debris">
+      <i style="--x1:-26px;--y1:-24px;--x2:-68px;--y2:-6px"></i>
+      <i style="--x1:-12px;--y1:-36px;--x2:-34px;--y2:-18px"></i>
+      <i style="--x1:18px;--y1:-34px;--x2:52px;--y2:-14px"></i>
+      <i style="--x1:34px;--y1:-20px;--x2:76px;--y2:-4px"></i>
+      <i style="--x1:-42px;--y1:-14px;--x2:-88px;--y2:6px"></i>
+      <i style="--x1:4px;--y1:-42px;--x2:12px;--y2:-22px"></i>
+    </div>
+    <div class="fly">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <defs><linearGradient id="g-meteor" x1="12%" y1="8%" x2="86%" y2="92%"><stop offset="0%" stop-color="#C8F3FF"/><stop offset="55%" stop-color="#5CC8FF"/><stop offset="100%" stop-color="#3A8FE8"/></linearGradient></defs>
+        <path class="body" d="M10 6 L50 22 Q56 25 52 31 L44 40 Q40 52 28 54 Q14 54 12 40 Z"/>
+        <ellipse class="gloss" cx="25" cy="34" rx="7" ry="9" transform="rotate(38 25 34)"/>
+      </svg>
+    </div>
+  </div>
+  <div class="flash"></div>
+  <div class="pill"><i></i>Clicked target</div>
+</div>
+</body>
+</html>

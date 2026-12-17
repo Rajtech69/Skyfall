@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skyfall cursor: Fall to target</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#070B1F}
+.stage{--c:#5CC8FF;position:relative;width:420px;height:300px;overflow:hidden;border-radius:16px;background:linear-gradient(170deg,#1B2A6B 0%,#0C1438 56%,#070B1F 100%);box-shadow:inset 0 0 0 1px rgba(92,200,255,.16);font-family:system-ui,sans-serif}
+.btn{position:absolute;left:120px;top:186px;width:180px;height:52px;border-radius:12px;background:linear-gradient(180deg,#FFFFFF,#E7ECF8);color:#0B1026;font:600 16px/52px system-ui,sans-serif;text-align:center;box-shadow:0 8px 20px rgba(0,0,0,.35);overflow:hidden;animation:press 5s cubic-bezier(.22,1,.36,1) infinite}
+.btn::after{content:"";position:absolute;inset:0;background:transparent,transparent 65%);opacity:0;transform:scale(.2);animation:btnSweep 5s ease-out infinite}
+.glow{position:absolute;left:112px;top:178px;width:196px;height:68px;border-radius:16px;border:2px solid var(--c);box-shadow:0 0 0 5px rgba(92,200,255,.22),0 0 36px rgba(92,200,255,.55);opacity:0;animation:glow 5s ease-out infinite}
+.trace{position:absolute;inset:0;overflow:visible}
+.trace .bloom{fill:none;stroke:var(--c);stroke-width:10;stroke-linecap:round;stroke-dasharray:.32 2;opacity:.45;filter:blur(4px);animation:trace 5s infinite}
+.trace .core{fill:none;stroke:url(#g-trail);stroke-width:4;stroke-linecap:round;stroke-dasharray:.32 2;filter:drop-shadow(0 0 6px var(--c));animation:trace 5s infinite}
+.fly{position:absolute;left:0;top:0;width:48px;height:48px;color:var(--c);offset-path:path("M332 -36 C352 72 252 136 210 212");offset-anchor:16% 9%;offset-rotate:0deg;opacity:0;animation:fall 5s infinite;filter:drop-shadow(0 0 14px rgba(92,200,255,.78))}
+.fly svg{width:100%;height:100%;overflow:visible;transform-origin:16% 9%;animation:squash 5s infinite}
+.body{fill:url(#g-fall);stroke:#fff;stroke-width:3;stroke-linejoin:round}
+.gloss{fill:#fff;opacity:.32}
+.ring{position:absolute;left:210px;top:212px;width:40px;height:40px;margin:-20px;border-radius:50%;border:2px solid var(--c);opacity:0;animation:ripple 5s cubic-bezier(.16,.84,.44,1) infinite}
+.ring+.ring{animation-delay:.14s;border-color:#B4ECFF}
+.sparks i{position:absolute;left:210px;top:212px;width:var(--sz,5px);height:var(--sz,5px);margin:calc(var(--sz,5px) / -2);border-radius:50%;background:var(--sc,var(--c));box-shadow:0 0 8px var(--c);opacity:0;animation:spark 5s cubic-bezier(.16,.84,.44,1) infinite}
+.tag{position:absolute;left:50%;top:256px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:6px 13px;border-radius:999px;background:rgba(7,11,31,.92);border:1px solid rgba(92,200,255,.4);box-shadow:0 6px 18px rgba(0,0,0,.4);color:#E8ECFF;font:600 12px/1 system-ui,sans-serif;opacity:0;animation:tag 5s cubic-bezier(.22,1,.36,1) infinite}
+.tag i{width:8px;height:8px;border-radius:50%;background:#4ADE9A;box-shadow:0 0 8px #4ADE9A}
+@keyframes fall{
+  0%{offset-distance:0%;opacity:0}
+  6%{offset-distance:0%;opacity:1;animation-timing-function:cubic-bezier(.55,0,.85,.45)}
+  38%,90%{offset-distance:100%;opacity:1}
+  100%{offset-distance:100%;opacity:0}
+}
+@keyframes trace{
+  0%,6%{stroke-dashoffset:.32;opacity:1;animation-timing-function:cubic-bezier(.55,0,.85,.45)}
+  38%{stroke-dashoffset:-.68;opacity:1}
+  47%,100%{stroke-dashoffset:-.68;opacity:0}
+}
+@keyframes squash{
+  0%,6%{transform:scale(.9,1.12) rotate(10deg)}
+  35%{transform:scale(.82,1.24) rotate(14deg)}
+  39%{transform:scale(1.26,.76) rotate(-4deg)}
+  45%{transform:scale(.94,1.08) rotate(1deg)}
+  51%,100%{transform:scale(1) rotate(0deg)}
+}
+@keyframes glow{
+  0%,37%{opacity:0;transform:scale(1.16)}
+  44%,88%{opacity:1;transform:scale(1)}
+  100%{opacity:0}
+}
+@keyframes press{
+  0%,38%{transform:translateY(0) scale(1)}
+  42%{transform:translateY(3px) scale(.955)}
+  50%,100%{transform:translateY(0) scale(1)}
+}
+@keyframes btnSweep{
+  0%,38%{opacity:0;transform:scale(.2)}
+  42%{opacity:.85}
+  58%,100%{opacity:0;transform:scale(2.4)}
+}
+@keyframes ripple{
+  0%,37%{opacity:0;transform:scale(.25)}
+  40%{opacity:.95}
+  66%,100%{opacity:0;transform:scale(3.6)}
+}
+@keyframes spark{
+  0%,37%{opacity:0;transform:rotate(var(--a)) translateX(4px) scale(.4)}
+  40%{opacity:1;transform:rotate(var(--a)) translateX(18px) scale(1.2)}
+  60%,100%{opacity:0;transform:rotate(var(--a)) translateX(var(--d,48px)) scale(0)}
+}
+@keyframes tag{
+  0%,48%{opacity:0;transform:translate(-50%,10px) scale(.92)}
+  55%,88%{opacity:1;transform:translate(-50%,0) scale(1)}
+  100%{opacity:0;transform:translate(-50%,-2px)}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+@media (max-width: 430px) { .stage { transform: scale(.9); transform-origin: center; } }
+@media (max-width: 380px) { .stage { transform: scale(.82); } }
+@media (max-width: 340px) { .stage { transform: scale(.72); } }
+@media (prefers-reduced-motion: reduce) {
+  .fly { opacity: 1 !important; offset-distance: 100% !important; }
+  .trace { opacity: .12 !important; }
+  .ring, .sparks, .glow { display: none !important; }
+  .btn { transform: none !important; }
+  .tag { opacity: 1 !important; }
+}
+
+</style>
+</head>
+<body>
+<!-- Skyfall cursor: Fall to target. Gravity-curved dive with dual-layer glowing trail, aerodynamic stretch, impact squash-rebound, radial sparks, tactile button sweep, and confirmation pill. -->
+<div class="stage" role="img" aria-label="Skyfall cursor falling onto a button and clicking it">
+  <div class="glow"></div>
+  <div class="btn">Search</div>
+  <svg class="trace" viewBox="0 0 420 300" aria-hidden="true">
+    <defs>
+      <linearGradient id="g-trail" x1="332" y1="-36" x2="210" y2="212" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#8B7BFF" stop-opacity="0"/>
+        <stop offset="65%" stop-color="#5CC8FF" stop-opacity=".85"/>
+        <stop offset="100%" stop-color="#FFFFFF"/>
+      </linearGradient>
+    </defs>
+    <path class="bloom" pathLength="1" d="M332 -36 C352 72 252 136 210 212"/>
+    <path class="core" pathLength="1" d="M332 -36 C352 72 252 136 210 212"/>
+  </svg>
+  <div class="ring"></div><div class="ring"></div>
+  <div class="sparks">
+    <i style="--a:0deg;--d:52px;--sz:6px"></i>
+    <i style="--a:42deg;--d:40px;--sz:4px;--sc:#fff"></i>
+    <i style="--a:90deg;--d:48px;--sz:5px"></i>
+    <i style="--a:138deg;--d:56px;--sz:6px;--sc:#B4ECFF"></i>
+    <i style="--a:180deg;--d:44px;--sz:4.5px"></i>
+    <i style="--a:222deg;--d:54px;--sz:5.5px;--sc:#fff"></i>
+    <i style="--a:270deg;--d:42px;--sz:4px"></i>
+    <i style="--a:318deg;--d:50px;--sz:5.5px"></i>
+  </div>
+  <div class="fly">
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <defs><linearGradient id="g-fall" x1="12%" y1="8%" x2="86%" y2="92%"><stop offset="0%" stop-color="#99E5FF"/><stop offset="55%" stop-color="#5CC8FF"/><stop offset="100%" stop-color="#349BE6"/></linearGradient></defs>
+      <path class="body" d="M10 6 L50 22 Q56 25 52 31 L44 40 Q40 52 28 54 Q14 54 12 40 Z"/>
+      <ellipse class="gloss" cx="25" cy="34" rx="7" ry="9" transform="rotate(38 25 34)"/>
+    </svg>
+  </div>
+  <div class="tag"><i></i>Clicked Search</div>
+</div>
+</body>
+</html>

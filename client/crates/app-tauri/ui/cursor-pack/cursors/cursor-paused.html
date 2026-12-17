@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skyfall cursor: Paused</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:transparent}
+.sf-cursor{--c:#FFC857;position:relative;width:128px;height:128px;color:var(--c)}
+.aura{position:absolute;inset:10%;border-radius:50%;background:transparent,transparent 70%);filter:blur(9px);animation:aura 5.2s ease-in-out infinite}
+.sf-cursor svg{position:relative;width:100%;height:100%;overflow:visible;transform-origin:42% 55%;filter:drop-shadow(0 6px 16px rgba(255,200,87,.45));animation:rest 5.2s ease-in-out infinite}
+.body{fill:url(#g-paused);stroke:#fff;stroke-width:3;stroke-linejoin:round}
+.gloss{fill:#fff;opacity:.3}
+.eye-wrap{transform-box:fill-box;transform-origin:center}
+.eye-l{animation:blink 5.4s cubic-bezier(.4,0,.2,1) infinite}
+.eye-r{animation:blink 5.4s cubic-bezier(.4,0,.2,1) .04s infinite}
+.eye{fill:#070B1F}
+.glint{fill:#fff}
+.cheek{fill:#FF8E53;opacity:.22}
+.pill{position:absolute;left:76%;top:74%;display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;background:rgba(9,14,38,.88);backdrop-filter:blur(8px);border:1px solid color-mix(in srgb,var(--c) 42%,transparent);box-shadow:0 6px 18px rgba(0,0,0,.42),0 0 12px color-mix(in srgb,var(--c) 18%,transparent);color:#EEF2FF;font:600 12px/1 system-ui,-apple-system,sans-serif;letter-spacing:.01em;white-space:nowrap;pointer-events:none;user-select:none}
+.bars{display:inline-flex;gap:2.5px;align-items:center}
+.bars i{width:2.5px;height:8px;border-radius:1.5px;background:var(--c);box-shadow:0 0 6px var(--c);animation:breathe 2.6s ease-in-out infinite}
+@keyframes blink{
+  0%,36%,41%,74%,78%,82%,100%{transform:scaleY(1)}
+  38.5%{transform:scaleY(.07)}
+  76%{transform:scaleY(.07)}
+  80%{transform:scaleY(.07)}
+}
+@keyframes rest{
+  0%,100%{transform:translateY(0) rotate(0deg) scale(1,1)}
+  50%{transform:translateY(-4px) rotate(-1.8deg) scale(1.02,.985)}
+}
+@keyframes aura{0%,100%{transform:scale(.92);opacity:.55}50%{transform:scale(1.12);opacity:.9}}
+@keyframes breathe{0%,100%{opacity:.55}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+@media (prefers-reduced-motion: reduce) {
+  .eye-wrap { transform: none !important; }
+  .aura { opacity: .58 !important; transform: none !important; }
+  .pill { opacity: 1 !important; }
+}
+
+</style>
+</head>
+<body>
+<!-- Skyfall cursor: Paused. Warm amber body with natural double-blink cadence and a compact Paused pill. -->
+<div class="sf-cursor" role="img" aria-label="Skyfall cursor, paused">
+  <i class="aura"></i>
+  <svg viewBox="0 0 64 64" aria-hidden="true">
+    <defs><linearGradient id="g-paused" x1="12%" y1="8%" x2="86%" y2="92%"><stop offset="0%" stop-color="#FFE08A"/><stop offset="55%" stop-color="#FFC857"/><stop offset="100%" stop-color="#E89B2D"/></linearGradient><clipPath id="clip-paused"><path d="M10 6 L50 22 Q56 25 52 31 L44 40 Q40 52 28 54 Q14 54 12 40 Z"/></clipPath></defs>
+    <path class="body" d="M10 6 L50 22 Q56 25 52 31 L44 40 Q40 52 28 54 Q14 54 12 40 Z"/>
+    <g clip-path="url(#clip-paused)">
+      <ellipse class="gloss" cx="25" cy="34" rx="7.5" ry="9.5" transform="rotate(38 25 34)"/>
+    </g>
+    <ellipse class="cheek" cx="19.5" cy="41.5" rx="3" ry="1.7"/>
+    <ellipse class="cheek" cx="39.5" cy="41.5" rx="3" ry="1.7"/>
+    <g class="eye-wrap eye-l">
+      <ellipse class="eye" cx="24" cy="36" rx="3.2" ry="4.7"/>
+      <circle class="glint" cx="25.1" cy="34.2" r="1.15"/>
+    </g>
+    <g class="eye-wrap eye-r">
+      <ellipse class="eye" cx="35" cy="36" rx="3.2" ry="4.7"/>
+      <circle class="glint" cx="36.1" cy="34.2" r="1.15"/>
+    </g>
+  </svg>
+  <div class="pill"><span class="bars"><i></i><i></i></span>Paused</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,156 @@
+{
+  "brand": "Skyfall",
+  "version": "2.1.0",
+  "cursor_svg_path": "M10 6 L50 22 Q56 25 52 31 L44 40 Q40 52 28 54 Q14 54 12 40 Z",
+  "palette": {
+    "background": "#070B1F",
+    "cyan": "#5CC8FF",
+    "violet": "#8B7BFF",
+    "mint": "#4ADE9A",
+    "amber": "#FFC857",
+    "coral": "#FF5C8A"
+  },
+  "reduced_motion_supported": true,
+  "animations": [
+    {
+      "file": "cursors/cursor-idle.html",
+      "name": "Idle",
+      "group": "core",
+      "accent": "#5CC8FF",
+      "duration": "3.6s",
+      "pill": "None (intentionally unobtrusive)",
+      "size": "128x128",
+      "summary": "Weightless float with breathing radial aura, clipped specular shimmer, and ambient floating motes."
+    },
+    {
+      "file": "cursors/cursor-listening.html",
+      "name": "Listening",
+      "group": "core",
+      "accent": "#5CC8FF",
+      "duration": "2.1s / 1.05s",
+      "pill": "Listening (live mini audio-bar equalizer)",
+      "size": "128x128",
+      "summary": "Three staggered harmonic acoustic rings, reactive halo, rhythmic lean-in pulse, and glowing tip dot."
+    },
+    {
+      "file": "cursors/cursor-thinking.html",
+      "name": "Thinking",
+      "group": "core",
+      "accent": "#8B7BFF",
+      "duration": "1.8s \u2013 5.6s",
+      "pill": "Thinking (3 bouncing violet dots)",
+      "size": "128x128",
+      "summary": "Clipped diagonal liquid-glass sheen sweep across the cursor body with three counter-orbiting neural sparks."
+    },
+    {
+      "file": "cursors/cursor-working.html",
+      "name": "Working",
+      "group": "core",
+      "accent": "#5CC8FF",
+      "duration": "3.4s",
+      "pill": "Working (3 hopping cyan dots)",
+      "size": "400x260",
+      "summary": "Closed orbital glide with a glowing comet path streak, five graduated motion-blur ghosts, and banking tilt."
+    },
+    {
+      "file": "cursors/cursor-paused.html",
+      "name": "Paused",
+      "group": "core",
+      "accent": "#FFC857",
+      "duration": "5.4s",
+      "pill": "Paused (breathing amber pause bars)",
+      "size": "128x128",
+      "summary": "Warm amber resting sway with natural single-then-double blink cadence, specular eye glints, and soft blush."
+    },
+    {
+      "file": "cursors/cursor-done.html",
+      "name": "Done",
+      "group": "core",
+      "accent": "#4ADE9A",
+      "duration": "3.2s",
+      "pill": "Done (auto-fading mint confirmation pill)",
+      "size": "128x128",
+      "summary": "Elastic arrival squash-and-stretch pop, expanding confirmation ring, 6 burst sparkles, and spring-drawn checkmark."
+    },
+    {
+      "file": "cursors/cursor-error.html",
+      "name": "Error",
+      "group": "core",
+      "accent": "#FF5C8A",
+      "duration": "3.2s",
+      "pill": "Error (auto-fading coral alert pill)",
+      "size": "128x128",
+      "summary": "Damped horizontal + rotational recoil shake, warning pulse ring, and popping exclamation badge."
+    },
+    {
+      "file": "cursors/cursor-fall-to-target.html",
+      "name": "Fall to Target",
+      "group": "core",
+      "accent": "#5CC8FF",
+      "duration": "5.0s",
+      "pill": "Clicked Search (spring-up mint toast)",
+      "size": "420x300",
+      "summary": "Gravity-curved dive with dual-layer bloom trail, aerodynamic stretch, impact squash-rebound, radial sparks, and tactile button sweep."
+    },
+    {
+      "file": "cursors/variants/fall-lockon.html",
+      "name": "Fall: Lock-on",
+      "group": "variant",
+      "accent": "#4ADE9A",
+      "duration": "5.0s",
+      "pill": "Clicked Send (mint confirmation toast)",
+      "size": "420x300",
+      "summary": "Corner targeting brackets snap and laser-scan the button, flash mint on lock, cursor pulls back in anticipation, then dives straight down."
+    },
+    {
+      "file": "cursors/variants/fall-meteor.html",
+      "name": "Fall: Meteor",
+      "group": "variant",
+      "accent": "#5CC8FF",
+      "duration": "5.0s",
+      "pill": "Clicked target (post-impact toast)",
+      "size": "420x300",
+      "summary": "Steep atmospheric re-entry with twinkling starfield, dual-layer plasma trail, white-cyan impact flash, damped camera shake, debris sparks, and wide shockwaves."
+    },
+    {
+      "file": "cursors/variants/paused-curious.html",
+      "name": "Paused: Curious",
+      "group": "variant",
+      "accent": "#FFC857",
+      "duration": "6.4s",
+      "pill": "Paused (pulsing amber dot)",
+      "size": "128x128",
+      "summary": "Expressive pupils with glints glance left, right, and upward with synchronized head tilts and a natural double-blink."
+    },
+    {
+      "file": "cursors/variants/paused-sleepy.html",
+      "name": "Paused: Sleepy",
+      "group": "variant",
+      "accent": "#FFC857",
+      "duration": "7.4s",
+      "pill": "Paused (sleep-synced breathing dot)",
+      "size": "128x128",
+      "summary": "Two-stage drowsy eyelid droop and head nod with sinusoidal floating Zs followed by a springy startle wake-up."
+    },
+    {
+      "file": "cursors/variants/working-hopscotch.html",
+      "name": "Working: Hopscotch",
+      "group": "variant",
+      "accent": "#5CC8FF",
+      "duration": "6.0s",
+      "pill": "Working (3 hopping cyan dots)",
+      "size": "420x260",
+      "summary": "Anticipation crouch, parabolic stepping-stone leaps with landing squash, a filling progress rail, and pad impact ripples."
+    },
+    {
+      "file": "cursors/variants/working-radar.html",
+      "name": "Working: Radar",
+      "group": "variant",
+      "accent": "#5CC8FF",
+      "duration": "3.0s",
+      "pill": "Scanning (pulsing cyan radar dot)",
+      "size": "400x280",
+      "summary": "Phosphor-persistence radar sweep with crosshairs, sonar pulses, five angle-synced pinging blips, and a gently tracking center cursor."
+    }
+  ]
+}

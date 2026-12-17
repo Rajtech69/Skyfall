@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skyfall cursor: Working, radar</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#070B1F}
+.stage{--c:#5CC8FF;position:relative;width:400px;height:280px;overflow:hidden;border-radius:16px;background:transparent;box-shadow:inset 0 0 0 1px rgba(92,200,255,.16)}
+.cross-h,.cross-v{position:absolute;left:50%;top:46%;background:rgba(92,200,255,.12)}
+.cross-h{width:260px;height:1px;margin-left:-130px}
+.cross-v{width:1px;height:260px;margin-top:-130px}
+.ring{position:absolute;left:50%;top:46%;border:1px solid rgba(92,200,255,.22);border-radius:50%;transform:translate(-50%,-50%)}
+.r1{width:90px;height:90px}.r2{width:176px;height:176px;border-style:dashed}.r3{width:258px;height:258px}
+.sweep{position:absolute;left:50%;top:46%;width:258px;height:258px;margin:-129px;border-radius:50%;background:conic-gradient(from 0deg,transparent 255deg,rgba(92,200,255,.12) 315deg,rgba(92,200,255,.55) 360deg);animation:spin 3s linear infinite}
+.sweep::after{content:"";position:absolute;left:50%;top:0;width:2px;height:50%;margin-left:-1px;background:linear-gradient(180deg,#FFFFFF,var(--c));box-shadow:0 0 12px var(--c)}
+.blip{position:absolute;left:50%;top:46%;width:8px;height:8px;margin:-4px;border-radius:50%;background:#fff;box-shadow:0 0 10px var(--c);transform:rotate(var(--a)) translateY(calc(var(--r) * -1));opacity:.12;animation:ping 3s linear infinite backwards}
+.blip::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:1.5px solid var(--c);opacity:0;animation:blipRing 3s ease-out infinite backwards;animation-delay:inherit}
+.pulse{position:absolute;left:50%;top:46%;width:88px;height:88px;margin:-44px;border-radius:50%;border:1.5px solid var(--c);opacity:0;animation:out 3s cubic-bezier(.16,.84,.44,1) infinite}
+.pulse+.pulse{animation-delay:1.5s}
+.cur{position:absolute;left:50%;top:46%;width:48px;height:48px;margin:-16px 0 0 -18px;color:var(--c);filter:drop-shadow(0 0 14px rgba(92,200,255,.78));animation:track 3s ease-in-out infinite}
+.cur svg{width:100%;height:100%;overflow:visible}
+.body{fill:url(#g-radar);stroke:#fff;stroke-width:3;stroke-linejoin:round}
+.gloss{fill:#fff;opacity:.34}
+.pill{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:999px;background:rgba(9,14,38,.88);backdrop-filter:blur(8px);border:1px solid color-mix(in srgb,var(--c) 40%,transparent);box-shadow:0 6px 18px rgba(0,0,0,.42),0 0 12px color-mix(in srgb,var(--c) 16%,transparent);color:#EEF2FF;font:600 12px/1 system-ui,-apple-system,sans-serif;letter-spacing:.01em;white-space:nowrap;pointer-events:none;user-select:none}
+.pill i{width:6px;height:6px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c);animation:scanDot 1.5s ease-in-out infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes ping{0%{opacity:1;transform:rotate(var(--a)) translateY(calc(var(--r) * -1)) scale(1.9)}38%,100%{opacity:.14;transform:rotate(var(--a)) translateY(calc(var(--r) * -1)) scale(1)}}
+@keyframes blipRing{0%{opacity:.9;transform:scale(.5)}32%,100%{opacity:0;transform:scale(2.8)}}
+@keyframes out{0%{transform:scale(.3);opacity:.7}100%{transform:scale(2.8);opacity:0}}
+@keyframes track{0%,100%{transform:scale(1) rotate(-3deg)}25%{transform:scale(1.06) rotate(4deg)}50%{transform:scale(1) rotate(3deg)}75%{transform:scale(1.06) rotate(-4deg)}}
+@keyframes scanDot{0%,100%{opacity:.4;transform:scale(.85)}50%{opacity:1;transform:scale(1.2)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+@media (max-width: 430px) { .stage { transform: scale(.92); transform-origin: center; } }
+@media (max-width: 380px) { .stage { transform: scale(.82); } }
+@media (max-width: 340px) { .stage { transform: scale(.72); } }
+@media (prefers-reduced-motion: reduce) {
+  .sweep { opacity: .35 !important; transform: rotate(28deg) !important; }
+  .blip { opacity: .75 !important; }
+  .pulse { display: none !important; }
+  .cur { transform: none !important; }
+  .pill { opacity: 1 !important; }
+}
+
+</style>
+</head>
+<body>
+<!-- Skyfall cursor: Working, radar. Phosphor sweep beam, five pinging blips, tracking cursor, and a compact Scanning pill. -->
+<div class="stage" role="img" aria-label="Skyfall cursor scanning the screen">
+  <i class="cross-h"></i><i class="cross-v"></i>
+  <i class="ring r1"></i><i class="ring r2"></i><i class="ring r3"></i>
+  <i class="sweep"></i>
+  <i class="blip" style="--r:88px;--a:38deg;animation-delay:0.32s"></i>
+  <i class="blip" style="--r:58px;--a:128deg;animation-delay:1.07s"></i>
+  <i class="blip" style="--r:76px;--a:206deg;animation-delay:1.72s"></i>
+  <i class="blip" style="--r:104px;--a:262deg;animation-delay:2.18s"></i>
+  <i class="blip" style="--r:50px;--a:312deg;animation-delay:2.60s"></i>
+  <i class="pulse"></i><i class="pulse"></i>
+  <div class="cur">
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <defs><linearGradient id="g-radar" x1="12%" y1="8%" x2="86%" y2="92%"><stop offset="0%" stop-color="#99E5FF"/><stop offset="55%" stop-color="#5CC8FF"/><stop offset="100%" stop-color="#349BE6"/></linearGradient></defs>
+      <path class="body" d="M10 6 L50 22 Q56 25 52 31 L44 40 Q40 52 28 54 Q14 54 12 40 Z"/>
+      <ellipse class="gloss" cx="25" cy="34" rx="7" ry="9" transform="rotate(38 25 34)"/>
+    </svg>
+  </div>
+  <div class="pill"><i></i>Scanning</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skyfall cursor: Fall to target, lock-on</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#070B1F}
+.stage{--c:#5CC8FF;position:relative;width:420px;height:300px;overflow:hidden;border-radius:16px;background:linear-gradient(170deg,#1B2A6B 0%,#0C1438 58%,#070B1F 100%);box-shadow:inset 0 0 0 1px rgba(92,200,255,.16);font-family:system-ui,sans-serif}
+.btn{position:absolute;left:130px;top:178px;width:160px;height:48px;border-radius:12px;background:linear-gradient(180deg,#FFFFFF,#E7ECF8);color:#0B1026;font:600 16px/48px system-ui,sans-serif;text-align:center;box-shadow:0 8px 20px rgba(0,0,0,.35);overflow:hidden;animation:press 5s cubic-bezier(.22,1,.36,1) infinite}
+.scan{position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#4ADE9A,transparent);box-shadow:0 0 10px #4ADE9A;opacity:0;animation:scan 5s ease-in-out infinite}
+.lock{position:absolute;left:108px;top:156px;width:204px;height:92px;animation:converge 5s cubic-bezier(.22,1,.36,1) infinite}
+.lock span{position:absolute;width:22px;height:22px;border:0 solid var(--c);animation:lockc 5s infinite}
+.lock span:nth-child(1){left:0;top:0;border-width:3px 0 0 3px;border-top-left-radius:8px}
+.lock span:nth-child(2){right:0;top:0;border-width:3px 3px 0 0;border-top-right-radius:8px}
+.lock span:nth-child(3){left:0;bottom:0;border-width:0 0 3px 3px;border-bottom-left-radius:8px}
+.lock span:nth-child(4){right:0;bottom:0;border-width:0 3px 3px 0;border-bottom-right-radius:8px}
+.beam{position:absolute;left:210px;top:78px;width:2px;height:122px;margin-left:-1px;background:linear-gradient(180deg,transparent,rgba(74,222,154,.75),transparent);opacity:0;animation:beam 5s ease-out infinite}
+.cur{position:absolute;left:203px;top:198px;width:46px;height:46px;color:var(--c);opacity:0;animation:dive 5s infinite;filter:drop-shadow(0 0 14px rgba(92,200,255,.78))}
+.cur svg{width:100%;height:100%;overflow:visible;transform-origin:16% 9%;animation:squash 5s infinite}
+.body{fill:url(#g-lock);stroke:#fff;stroke-width:3;stroke-linejoin:round}
+.gloss{fill:#fff;opacity:.32}
+.ring{position:absolute;left:210px;top:202px;width:40px;height:40px;margin:-20px;border-radius:50%;border:2px solid #4ADE9A;opacity:0;animation:ripple 5s cubic-bezier(.16,.84,.44,1) infinite}
+.ring+.ring{animation-delay:.14s;border-color:#A8F9D4}
+.pill{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:999px;background:rgba(9,14,38,.88);backdrop-filter:blur(8px);border:1px solid color-mix(in srgb,var(--c) 40%,transparent);box-shadow:0 6px 18px rgba(0,0,0,.42),0 0 12px color-mix(in srgb,var(--c) 16%,transparent);color:#EEF2FF;font:600 12px/1 system-ui,-apple-system,sans-serif;letter-spacing:.01em;white-space:nowrap;pointer-events:none;user-select:none}
+.pill{--c:#4ADE9A;opacity:0;animation:tag 5s cubic-bezier(.22,1,.36,1) infinite}
+.pill i{width:7px;height:7px;border-radius:50%;background:#4ADE9A;box-shadow:0 0 8px #4ADE9A}
+@keyframes converge{
+  0%,6%{opacity:0;transform:scale(1.85) rotate(-8deg)}
+  14%{opacity:1;transform:scale(1.12) rotate(0deg)}
+  32%{transform:scale(.96)}
+  36%{transform:scale(1.06)}
+  40%,90%{opacity:1;transform:scale(1)}
+  100%{opacity:0}
+}
+@keyframes lockc{
+  0%,33%{border-color:#5CC8FF;filter:drop-shadow(0 0 6px rgba(92,200,255,.6))}
+  35%,100%{border-color:#4ADE9A;filter:drop-shadow(0 0 10px rgba(74,222,154,.85))}
+}
+@keyframes scan{0%,14%{opacity:0;top:0}18%{opacity:.9;top:0}34%{opacity:.9;top:46px}38%,100%{opacity:0;top:46px}}
+@keyframes beam{0%,35%{opacity:0;transform:scaleY(0)}39%{opacity:.85;transform:scaleY(1)}52%,100%{opacity:0;transform:scaleY(1)}}
+@keyframes dive{
+  0%{opacity:0;transform:translateY(-128px)}
+  8%{opacity:1;transform:translateY(-116px)}
+  18%{transform:translateY(-126px)}
+  28%{transform:translateY(-116px)}
+  37%{transform:translateY(-132px);animation-timing-function:cubic-bezier(.68,0,.92,.36)}
+  48%,92%{opacity:1;transform:translateY(0)}
+  100%{opacity:0;transform:translateY(0)}
+}
+@keyframes squash{0%,37%{transform:scale(1)}44%{transform:scale(.82,1.26)}49%{transform:scale(1.26,.76)}55%{transform:scale(.95,1.06)}61%,100%{transform:scale(1)}}
+@keyframes press{0%,48%{transform:translateY(0) scale(1)}52%{transform:translateY(3px) scale(.95)}59%,100%{transform:translateY(0) scale(1)}}
+@keyframes ripple{0%,47%{opacity:0;transform:scale(.25)}50%{opacity:1}74%,100%{opacity:0;transform:scale(3.4)}}
+@keyframes tag{0%,50%{opacity:0;transform:translate(-50%,8px) scale(.92)}57%,88%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-2px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.pill{opacity:1}}
+
+@media (max-width: 430px) { .stage { transform: scale(.9); transform-origin: center; } }
+@media (max-width: 380px) { .stage { transform: scale(.82); } }
+@media (max-width: 340px) { .stage { transform: scale(.72); } }
+@media (prefers-reduced-motion: reduce) {
+  .cur { opacity: 1 !important; transform: translateY(-4px) !important; }
+  .lock { opacity: .42 !important; }
+  .beam, .ring { display: none !important; }
+  .btn { transform: none !important; }
+  .pill { opacity: 1 !important; }
+}
+
+</style>
+</head>
+<body>
+<!-- Skyfall cursor: Fall to target, lock-on. Corner brackets scan and lock, cursor dives to click, and a Sent toast confirms. -->
+<div class="stage" role="img" aria-label="Skyfall cursor locking onto a button and clicking it">
+  <div class="btn">Send<i class="scan"></i></div>
+  <div class="lock"><span></span><span></span><span></span><span></span></div>
+  <i class="beam"></i>
+  <div class="ring"></div><div class="ring"></div>
+  <div class="cur">
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <defs><linearGradient id="g-lock" x1="12%" y1="8%" x2="86%" y2="92%"><stop offset="0%" stop-color="#99E5FF"/><stop offset="55%" stop-color="#5CC8FF"/><stop offset="100%" stop-color="#349BE6"/></linearGradient></defs>
+      <path class="body" d="M10 6 L50 22 Q56 25 52 31 L44 40 Q40 52 28 54 Q14 54 12 40 Z"/>
+      <ellipse class="gloss" cx="25" cy="34" rx="7" ry="9" transform="rotate(38 25 34)"/>
+    </svg>
+  </div>
+  <div class="pill"><i></i>Clicked Send</div>
+</div>
+</body>
+</html>

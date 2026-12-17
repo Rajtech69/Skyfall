@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skyfall cursor: Done</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:transparent}
+.sf-cursor{--c:#4ADE9A;position:relative;width:128px;height:128px;color:var(--c)}
+.ring{position:absolute;inset:-6%;border-radius:50%;border:2.5px solid var(--c);opacity:0;animation:ring 3.2s cubic-bezier(.16,.84,.44,1) infinite}
+.sparks i{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c);opacity:0;animation:spark 3.2s cubic-bezier(.16,.84,.44,1) infinite}
+.sparks i:nth-child(even){width:4.5px;height:4.5px;margin:-2.25px;background:#D6FFEE}
+.sf-cursor svg{position:relative;width:100%;height:100%;overflow:visible;transform-origin:42% 48%;filter:drop-shadow(0 6px 16px rgba(74,222,154,.55));animation:pop 3.2s cubic-bezier(.22,1,.36,1) infinite}
+.body{fill:url(#g-done);stroke:#fff;stroke-width:3;stroke-linejoin:round}
+.gloss{fill:#fff;opacity:.3}
+.check-bg{fill:none;stroke:rgba(255,255,255,.5);stroke-width:5.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;animation:draw 3.2s cubic-bezier(.25,.9,.3,1) infinite}
+.check{fill:none;stroke:#070B1F;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;animation:draw 3.2s cubic-bezier(.25,.9,.3,1) infinite}
+.pill{position:absolute;left:76%;top:74%;display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;background:rgba(9,14,38,.88);backdrop-filter:blur(8px);border:1px solid color-mix(in srgb,var(--c) 42%,transparent);box-shadow:0 6px 18px rgba(0,0,0,.42),0 0 12px color-mix(in srgb,var(--c) 18%,transparent);color:#EEF2FF;font:600 12px/1 system-ui,-apple-system,sans-serif;letter-spacing:.01em;white-space:nowrap;pointer-events:none;user-select:none}
+.pill{opacity:0;animation:pillFade 3.2s cubic-bezier(.22,1,.36,1) infinite}
+.pill i{width:7px;height:7px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c)}
+@keyframes pop{
+  0%{transform:scale(.82) rotate(-6deg)}
+  10%{transform:scale(1.13,.91) rotate(3deg)}
+  19%{transform:scale(.96,1.05) rotate(-1deg)}
+  28%,88%{transform:scale(1) rotate(0deg)}
+  100%{transform:scale(.96) rotate(-2deg)}
+}
+@keyframes draw{
+  0%,6%{stroke-dashoffset:1;opacity:0}
+  8%{opacity:1}
+  26%,90%{stroke-dashoffset:0;opacity:1}
+  100%{stroke-dashoffset:0;opacity:0}
+}
+@keyframes ring{
+  0%,8%{transform:scale(.55);opacity:0}
+  12%{opacity:.9}
+  42%,100%{transform:scale(1.55);opacity:0}
+}
+@keyframes spark{
+  0%,10%{opacity:0;transform:rotate(var(--a)) translateX(18px) scale(.4)}
+  16%{opacity:1;transform:rotate(var(--a)) translateX(36px) scale(1.15)}
+  40%,100%{opacity:0;transform:rotate(var(--a)) translateX(74px) scale(0)}
+}
+@keyframes pillFade{
+  0%,16%{opacity:0;transform:translateY(6px) scale(.92)}
+  24%,80%{opacity:1;transform:translateY(0) scale(1)}
+  94%,100%{opacity:0;transform:translateY(-2px) scale(.96)}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.pill{opacity:1}}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-cursor svg { transform: none !important; }
+  .check, .check-bg { stroke-dashoffset: 0 !important; opacity: 1 !important; }
+  .ring { opacity: .48 !important; transform: none !important; }
+  .sparks { display: none !important; }
+  .pill { opacity: 1 !important; }
+}
+
+</style>
+</head>
+<body>
+<!-- Skyfall cursor: Done. Elastic arrival pop, confirmation ring, sparkles, spring-drawn checkmark, and an auto-fading Done pill. -->
+<div class="sf-cursor" role="img" aria-label="Skyfall cursor, done">
+  <i class="ring"></i>
+  <div class="sparks">
+    <i style="--a:15deg"></i><i style="--a:75deg"></i><i style="--a:135deg"></i>
+    <i style="--a:195deg"></i><i style="--a:255deg"></i><i style="--a:315deg"></i>
+  </div>
+  <svg viewBox="0 0 64 64" aria-hidden="true">
+    <defs><linearGradient id="g-done" x1="12%" y1="8%" x2="86%" y2="92%"><stop offset="0%" stop-color="#85F5BF"/><stop offset="55%" stop-color="#4ADE9A"/><stop offset="100%" stop-color="#22B573"/></linearGradient><clipPath id="clip-done"><path d="M10 6 L50 22 Q56 25 52 31 L44 40 Q40 52 28 54 Q14 54 12 40 Z"/></clipPath></defs>
+    <path class="body" d="M10 6 L50 22 Q56 25 52 31 L44 40 Q40 52 28 54 Q14 54 12 40 Z"/>
+    <g clip-path="url(#clip-done)">
+      <ellipse class="gloss" cx="25" cy="34" rx="7.5" ry="9.5" transform="rotate(38 25 34)"/>
+    </g>
+    <path class="check-bg" pathLength="1" d="M21 28 L27 34 L37 21"/>
+    <path class="check" pathLength="1" d="M21 28 L27 34 L37 21"/>
+  </svg>
+  <div class="pill"><i></i>Done</div>
+</div>
+</body>
+</html>

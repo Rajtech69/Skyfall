@@ -96,6 +96,8 @@ client/crates/
                     confirm dialog), click-through overlay window, tray,
                     global hotkey, Esc-Esc kill switch, brain WS client,
                     voice threads. tauri.conf.json + capabilities/ + ui/
+                    (ui/cursor-pack: 14 animated cursor states, see
+                    docs/CURSOR-ANIMATIONS.md)
 installer/          package.ps1 (MSI + NSIS + portable zip), README
 docs/               ARCHITECTURE.md, SAFETY.md, ADDING_A_PROVIDER.md, RUNNING.md
 install.ps1/.bat    one-file installer (downloads the CI MSI, installs it,

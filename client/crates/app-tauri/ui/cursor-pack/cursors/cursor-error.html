@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skyfall cursor: Error</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:transparent}
+.sf-cursor{--c:#FF5C8A;position:relative;width:128px;height:128px;color:var(--c)}
+.pulse{position:absolute;inset:-4%;border-radius:50%;border:2.5px solid var(--c);opacity:0;animation:warn 3.2s cubic-bezier(.16,.84,.44,1) infinite}
+.sf-cursor svg{position:relative;width:100%;height:100%;overflow:visible;transform-origin:42% 48%;filter:drop-shadow(0 6px 16px rgba(255,92,138,.58));animation:shake 3.2s ease-out infinite}
+.body{fill:url(#g-err);stroke:#fff;stroke-width:3;stroke-linejoin:round}
+.gloss{fill:#fff;opacity:.28}
+.badge{fill:#070B1F;transform-box:fill-box;transform-origin:center;animation:badgePop 3.2s ease-out infinite}
+.pill{position:absolute;left:76%;top:74%;display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;background:rgba(9,14,38,.88);backdrop-filter:blur(8px);border:1px solid color-mix(in srgb,var(--c) 42%,transparent);box-shadow:0 6px 18px rgba(0,0,0,.42),0 0 12px color-mix(in srgb,var(--c) 18%,transparent);color:#EEF2FF;font:600 12px/1 system-ui,-apple-system,sans-serif;letter-spacing:.01em;white-space:nowrap;pointer-events:none;user-select:none}
+.pill{opacity:0;animation:pillErr 3.2s cubic-bezier(.22,1,.36,1) infinite}
+.pill i{width:7px;height:7px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c)}
+@keyframes shake{
+  0%,28%,100%{transform:translateX(0) rotate(0deg) scale(1)}
+  4%{transform:translateX(-8px) rotate(-6deg) scale(1.04,.96)}
+  9%{transform:translateX(7px) rotate(5deg) scale(.97,1.03)}
+  14%{transform:translateX(-5px) rotate(-3.5deg)}
+  19%{transform:translateX(3.5px) rotate(2deg)}
+  24%{transform:translateX(-1.5px) rotate(-.8deg)}
+}
+@keyframes badgePop{
+  0%,28%,100%{transform:scale(1)}
+  5%{transform:scale(1.26)}
+  15%{transform:scale(.92)}
+  22%{transform:scale(1.05)}
+}
+@keyframes warn{
+  0%,2%{transform:scale(.62);opacity:0}
+  6%{opacity:.9}
+  34%,100%{transform:scale(1.48);opacity:0}
+}
+@keyframes pillErr{
+  0%,4%{opacity:0;transform:translateY(5px) scale(.92)}
+  12%,78%{opacity:1;transform:translateY(0) scale(1)}
+  92%,100%{opacity:0;transform:translateY(-2px) scale(.96)}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.pill{opacity:1}}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-cursor svg { transform: none !important; }
+  .pulse { opacity: .48 !important; transform: none !important; }
+  .badge { transform: none !important; }
+  .pill { opacity: 1 !important; }
+}
+
+</style>
+</head>
+<body>
+<!-- Skyfall cursor: Error. Damped spring recoil shake, warning pulse ring, and an auto-fading Error pill. -->
+<div class="sf-cursor" role="img" aria-label="Skyfall cursor, error">
+  <i class="pulse"></i>
+  <svg viewBox="0 0 64 64" aria-hidden="true">
+    <defs><linearGradient id="g-err" x1="12%" y1="8%" x2="86%" y2="92%"><stop offset="0%" stop-color="#FF8FB0"/><stop offset="55%" stop-color="#FF5C8A"/><stop offset="100%" stop-color="#D93264"/></linearGradient><clipPath id="clip-err"><path d="M10 6 L50 22 Q56 25 52 31 L44 40 Q40 52 28 54 Q14 54 12 40 Z"/></clipPath></defs>
+    <path class="body" d="M10 6 L50 22 Q56 25 52 31 L44 40 Q40 52 28 54 Q14 54 12 40 Z"/>
+    <g clip-path="url(#clip-err)">
+      <ellipse class="gloss" cx="25" cy="34" rx="7.5" ry="9.5" transform="rotate(38 25 34)"/>
+    </g>
+    <g class="badge">
+      <rect x="27" y="18.5" width="3.8" height="10" rx="1.9"/>
+      <circle cx="28.9" cy="33.5" r="2.2"/>
+    </g>
+  </svg>
+  <div class="pill"><i></i>Error</div>
+</div>
+</body>
+</html>

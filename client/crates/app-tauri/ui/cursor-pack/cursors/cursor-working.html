@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skyfall cursor: Working</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#070B1F}
+.stage{--c:#5CC8FF;--dur:3.4s;position:relative;width:400px;height:260px;overflow:hidden;border-radius:16px;background:transparent;box-shadow:inset 0 0 0 1px rgba(92,200,255,.16)}
+.guide{position:absolute;inset:0;overflow:visible}
+.guide .track{fill:none;stroke:var(--c);stroke-width:2;stroke-dasharray:2 9;stroke-linecap:round;opacity:.22}
+.guide .streak{fill:none;stroke:url(#g-streak);stroke-width:4.5;stroke-linecap:round;stroke-dasharray:.22 .78;filter:drop-shadow(0 0 8px var(--c));animation:streak var(--dur) cubic-bezier(.42,.04,.58,.96) infinite}
+.k{position:absolute;left:0;top:0;width:var(--s);height:var(--s);color:var(--c);offset-path:path("M70 150 C70 58 172 38 232 70 S 332 148 270 176 S 90 206 70 150 Z");offset-anchor:16% 9%;offset-rotate:0deg;animation:orbit var(--dur) cubic-bezier(.42,.04,.58,.96) infinite backwards}
+.k svg{width:100%;height:100%;overflow:visible}
+.body{fill:url(#g-work);stroke:#fff;stroke-width:3;stroke-linejoin:round}
+.ghost-body{fill:var(--c);stroke:rgba(255,255,255,.55);stroke-width:2;stroke-linejoin:round}
+.gloss{fill:#fff;opacity:.32}
+.g5{--s:20px;opacity:.08;filter:blur(2px);animation-delay:.30s}
+.g4{--s:25px;opacity:.14;filter:blur(1.4px);animation-delay:.24s}
+.g3{--s:30px;opacity:.22;filter:blur(.8px);animation-delay:.18s}
+.g2{--s:35px;opacity:.34;filter:blur(.4px);animation-delay:.12s}
+.g1{--s:40px;opacity:.50;animation-delay:.06s}
+.lead{--s:46px;filter:drop-shadow(0 0 14px rgba(92,200,255,.8))}
+.lead svg{transform-origin:16% 9%;animation:bank var(--dur) ease-in-out infinite}
+.lead .gloss{animation:shine 1.1s ease-in-out infinite alternate}
+.pill{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:8px 15px;border-radius:999px;background:rgba(9,15,42,.84);backdrop-filter:blur(6px);border:1px solid rgba(92,200,255,.32);box-shadow:0 6px 20px rgba(0,0,0,.35);color:#E8ECFF;font:600 13px/1 system-ui,sans-serif;letter-spacing:.01em}
+.pill i{width:6px;height:6px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c);animation:hop 1.1s cubic-bezier(.4,0,.2,1) infinite}
+.pill i:nth-of-type(2){animation-delay:.16s}
+.pill i:nth-of-type(3){animation-delay:.32s}
+@keyframes orbit{from{offset-distance:0%}to{offset-distance:100%}}
+@keyframes streak{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes bank{
+  0%,100%{transform:rotate(-4deg) scale(1)}
+  25%{transform:rotate(5deg) scale(1.04,.97)}
+  50%{transform:rotate(8deg) scale(1)}
+  75%{transform:rotate(-7deg) scale(1.04,.97)}
+}
+@keyframes shine{from{opacity:.18}to{opacity:.62}}
+@keyframes hop{
+  0%,100%{transform:translateY(0) scale(.85);opacity:.45}
+  45%{transform:translateY(-4.5px) scale(1.15);opacity:1}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* Reduce the orbit to a readable still with a soft path rather than a ghost trail. */
+@media (prefers-reduced-motion: reduce) {
+  .track { opacity: .38 !important; }
+  .streak { stroke-dashoffset: 0 !important; opacity: .58 !important; }
+  .k:not(.lead) { opacity: 0 !important; }
+  .lead { opacity: 1 !important; }
+  .pill { opacity: 1 !important; }
+}
+
+</style>
+</head>
+<body>
+<!-- Skyfall cursor: Working. Glides along a closed orbital loop with a glowing path streak, five progressive motion ghosts, and subtle banking tilt. -->
+<div class="stage" role="img" aria-label="Skyfall cursor working">
+  <svg class="guide" viewBox="0 0 400 260" aria-hidden="true">
+    <defs>
+      <linearGradient id="g-streak" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#8B7BFF" stop-opacity=".2"/>
+        <stop offset="100%" stop-color="#5CC8FF" stop-opacity=".95"/>
+      </linearGradient>
+    </defs>
+    <path class="track" d="M70 150 C70 58 172 38 232 70 S 332 148 270 176 S 90 206 70 150 Z"/>
+    <path class="streak" pathLength="1" d="M70 150 C70 58 172 38 232 70 S 332 148 270 176 S 90 206 70 150 Z"/>
+  </svg>
+  <div class="k g5"><svg viewBox="0 0 64 64" aria-hidden="true"><path class="ghost-body" d="M10 6 L50 22 Q56 25 52 31 L44 40 Q40 52 28 54 Q14 54 12 40 Z"/></svg></div>
+  <div class="k g4"><svg viewBox="0 0 64 64" aria-hidden="true"><path class="ghost-body" d="M10 6 L50 22 Q56 25 52 31 L44 40 Q40 52 28 54 Q14 54 12 40 Z"/></svg></div>
+  <div class="k g3"><svg viewBox="0 0 64 64" aria-hidden="true"><path class="ghost-body" d="M10 6 L50 22 Q56 25 52 31 L44 40 Q40 52 28 54 Q14 54 12 40 Z"/></svg></div>
+  <div class="k g2"><svg viewBox="0 0 64 64" aria-hidden="true"><path class="ghost-body" d="M10 6 L50 22 Q56 25 52 31 L44 40 Q40 52 28 54 Q14 54 12 40 Z"/></svg></div>
+  <div class="k g1"><svg viewBox="0 0 64 64" aria-hidden="true"><path class="ghost-body" d="M10 6 L50 22 Q56 25 52 31 L44 40 Q40 52 28 54 Q14 54 12 40 Z"/></svg></div>
+  <div class="k lead">
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <defs><linearGradient id="g-work" x1="12%" y1="8%" x2="86%" y2="92%"><stop offset="0%" stop-color="#99E5FF"/><stop offset="55%" stop-color="#5CC8FF"/><stop offset="100%" stop-color="#349BE6"/></linearGradient></defs>
+      <path class="body" d="M10 6 L50 22 Q56 25 52 31 L44 40 Q40 52 28 54 Q14 54 12 40 Z"/>
+      <ellipse class="gloss" cx="25" cy="34" rx="7" ry="9" transform="rotate(38 25 34)"/>
+    </svg>
+  </div>
+  <div class="pill">Working<i></i><i></i><i></i></div>
+</div>
+</body>
+</html>

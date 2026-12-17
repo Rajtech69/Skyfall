@@ -1,135 +1,97 @@
 <!doctype html>
-<html lang="en">
+<html>
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <style>
-      :root { color-scheme: dark; font-family: "Segoe UI Variable", "Segoe UI", sans-serif; }
-      html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; background: transparent; }
-      #stage { position: fixed; inset: 0; pointer-events: none; }
-      .cursor-wrap {
-        position: absolute; left: 50%; top: 50%; width: 68px; height: 68px;
-        transform: translate(-14px, -6px); transition: left .24s cubic-bezier(.2,.75,.2,1), top .24s cubic-bezier(.2,.75,.2,1);
-        filter: drop-shadow(0 6px 14px rgba(0,0,0,.46));
+      html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+      #stage { position: fixed; inset: 0; }
+      #cursor {
+        position: absolute; border: 0; background: transparent;
+        pointer-events: none; transform: translate(-50%, -50%);
+        left: 50%; top: 50%;
       }
-      .cursor { --accent: #5cc8ff; position: relative; width: 100%; height: 100%; color: var(--accent); }
-      .cursor svg { position: absolute; inset: 8px; width: 52px; height: 52px; overflow: visible; filter: drop-shadow(0 0 11px color-mix(in srgb, var(--accent) 52%, transparent)); animation: hover 3.6s ease-in-out infinite; transform-origin: 40% 42%; }
-      .cursor-body { fill: url(#cursor-gradient); stroke: rgba(244,250,255,.96); stroke-width: 2.6; stroke-linejoin: round; }
-      .cursor-gloss { fill: white; opacity: .3; }
-      .aura { position: absolute; inset: 12px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb,var(--accent) 34%,transparent), transparent 71%); filter: blur(8px); animation: breathe 2.8s ease-in-out infinite; }
-      .ring { position: absolute; inset: 4px; border: 1.4px solid var(--accent); border-radius: 50%; opacity: 0; box-shadow: 0 0 12px color-mix(in srgb,var(--accent) 36%,transparent); }
-      .orbit { position: absolute; inset: 0; border-radius: 50%; opacity: 0; animation: spin 4s linear infinite; }
-      .orbit::before { position: absolute; top: 3px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: white; box-shadow: 0 0 8px var(--accent); content: ""; }
-      .pill { position: absolute; left: 42px; top: 43px; display: inline-flex; align-items: center; gap: 6px; max-width: 220px; padding: 6px 9px; color: #edf5ff; border: 1px solid color-mix(in srgb,var(--accent) 38%,rgba(255,255,255,.1)); border-radius: 99px; background: rgba(8,14,26,.9); box-shadow: 0 5px 18px rgba(0,0,0,.34), 0 0 13px color-mix(in srgb,var(--accent) 13%,transparent); backdrop-filter: blur(9px); font-size: 11px; font-weight: 650; line-height: 1; white-space: nowrap; }
-      .dots { display: inline-flex; gap: 3px; align-items: center; }
-      .dots i { width: 3px; height: 3px; border-radius: 50%; background: var(--accent); animation: dot 1.05s ease-in-out infinite; }
-      .dots i:nth-child(2) { animation-delay: .16s; }
-      .dots i:nth-child(3) { animation-delay: .32s; }
-      .box { position: absolute; border: 2px solid var(--amber,#ffc857); border-radius: 7px; box-shadow: 0 0 11px rgba(255,200,87,.46), inset 0 0 8px rgba(255,200,87,.08); animation: box-in .18s ease-out; }
-      .explanation { position: absolute; left: 26px; top: 25px; display: none; max-width: 360px; padding: 9px 12px; color: #eaf2ff; border: 1px solid rgba(163,191,227,.2); border-radius: 11px; background: rgba(8,14,26,.91); box-shadow: 0 8px 28px rgba(0,0,0,.3); backdrop-filter: blur(10px); font-size: 12px; line-height: 1.45; }
-      .explanation.show { display: block; }
-      .listening { --accent: #5cc8ff; }
-      .listening .ring { animation: ring 2.1s cubic-bezier(.18,.68,.32,1) infinite; }
-      .listening .ring:nth-child(2) { animation-delay: .7s; }
-      .listening .ring:nth-child(3) { animation-delay: 1.4s; }
-      .listening svg { animation: listen 1.05s ease-in-out infinite; }
-      .thinking { --accent: #9a8cff; }
-      .thinking .orbit { opacity: .9; }
-      .thinking .orbit:nth-child(2) { inset: -5px; animation-duration: 5s; animation-direction: reverse; }
-      .thinking svg { animation: hover 2.2s ease-in-out infinite; }
-      .working { --accent: #5cc8ff; }
-      .working .orbit { opacity: .88; animation-duration: 2s; }
-      .working svg { animation: work 1.2s ease-in-out infinite; }
-      .paused { --accent: #ffc857; }
-      .paused svg { animation: rest 4s ease-in-out infinite; }
-      .done { --accent: #4ade9a; }
-      .done svg { animation: celebrate .5s ease-out 2; }
-      .error { --accent: #ff708d; }
-      .error svg { animation: recoil .28s ease-in-out 3; }
-      @keyframes hover { 0%,100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-3px) rotate(1.5deg); } }
-      @keyframes breathe { 0%,100% { transform: scale(.92); opacity: .52; } 50% { transform: scale(1.1); opacity: .9; } }
-      @keyframes spin { to { transform: rotate(360deg); } }
-      @keyframes ring { 0% { transform: scale(.55); opacity: .75; } 70% { opacity: .22; } 100% { transform: scale(1.5); opacity: 0; } }
-      @keyframes listen { 0%,100% { transform: scale(1); } 33% { transform: scale(1.07,.95) rotate(-2deg); } 62% { transform: scale(.97,1.04) rotate(1deg); } }
-      @keyframes work { 0%,100% { transform: translate(0,0) rotate(-3deg); } 50% { transform: translate(2px,-3px) rotate(4deg); } }
-      @keyframes rest { 0%,100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(2px) rotate(2deg); } }
-      @keyframes celebrate { 0% { transform: scale(.88); } 70% { transform: scale(1.12); } 100% { transform: scale(1); } }
-      @keyframes recoil { 0%,100% { transform: translateX(0) rotate(0); } 35% { transform: translateX(-3px) rotate(-5deg); } 70% { transform: translateX(3px) rotate(5deg); } }
-      @keyframes dot { 0%,100% { transform: translateY(0); opacity: .38; } 50% { transform: translateY(-3px); opacity: 1; } }
-      @keyframes box-in { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: scale(1); } }
-      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .ring { opacity: .28; } .pill { opacity: 1; } }
+      .box {
+        position: absolute; border: 2px solid #5CC8FF; border-radius: 4px;
+        box-shadow: 0 0 10px #5CC8FF88; pointer-events: none;
+      }
+      .bubble {
+        position: absolute; max-width: 340px; padding: 6px 10px;
+        background: #070B1Fee; color: #e8eaed; border: 1px solid #1d2a4a;
+        border-radius: 8px; font: 12px "Segoe UI", sans-serif; pointer-events: none;
+      }
     </style>
   </head>
   <body>
     <div id="stage">
-      <div class="cursor-wrap" id="cursor-wrap" aria-hidden="true">
-        <div class="cursor idle" id="cursor">
-          <i class="aura"></i><i class="ring"></i><i class="ring"></i><i class="ring"></i><i class="orbit"></i><i class="orbit"></i>
-          <svg viewBox="0 0 64 64" aria-hidden="true">
-            <defs>
-              <linearGradient id="cursor-gradient" x1="12%" y1="8%" x2="86%" y2="92%"><stop offset="0%" stop-color="#a7eaff"/><stop offset="55%" stop-color="#5cc8ff"/><stop offset="100%" stop-color="#2f9ce8"/></linearGradient>
-              <clipPath id="cursor-clip"><path d="M10 6 50 22q6 3 2 9l-8 9q-4 12-16 14Q14 54 12 40L10 6Z"/></clipPath>
-            </defs>
-            <path class="cursor-body" d="M10 6 50 22q6 3 2 9l-8 9q-4 12-16 14Q14 54 12 40L10 6Z"/>
-            <g clip-path="url(#cursor-clip)"><ellipse class="cursor-gloss" cx="25" cy="34" rx="7.5" ry="9.5" transform="rotate(38 25 34)"/></g>
-          </svg>
-          <div class="pill"><span id="pill-label">Skyfall</span><span class="dots" id="dots"><i></i><i></i><i></i></span></div>
-        </div>
-      </div>
-      <div class="explanation" id="explanation"></div>
+      <iframe id="cursor" src="cursor-pack/cursors/cursor-idle.html" width="128" height="128"
+              title="Skyfall cursor" sandbox="allow-same-origin"></iframe>
+      <div class="bubble" id="bubble" style="left: 24px; top: 24px; display: none"></div>
     </div>
     <script>
       const tauri = window.__TAURI__;
       const cursor = document.getElementById("cursor");
-      const cursorWrap = document.getElementById("cursor-wrap");
-      const explanation = document.getElementById("explanation");
-      const pillLabel = document.getElementById("pill-label");
-      function setState(value) {
-        const text = String(value || "").toLowerCase();
-        let state = "idle", label = "Skyfall";
-        if (text.includes("listen") && text.includes("stop")) { state = "idle"; label = "Skyfall"; }
-        else if (text.includes("stop")) { state = "paused"; label = "Stopped"; }
-        else if (text.includes("mode:")) { state = "idle"; label = text.includes("guide") ? "Guide mode" : "Act mode"; }
-        else if (text.includes("listen") || text.includes("transcrib")) { state = "listening"; label = "Listening"; }
-        else if (text.includes("think") || text.includes("plan")) { state = "thinking"; label = "Thinking"; }
-        else if (text.includes("work") || text.includes("act") || text.includes("execut")) { state = "working"; label = "Working"; }
-        else if (text.includes("pause") || text.includes("waitingconfirm")) { state = "paused"; label = "Your approval"; }
-        else if (text.includes("done") || text.includes("complete")) { state = "done"; label = "Done"; }
-        else if (text.includes("error") || text.includes("failed")) { state = "error"; label = "Needs attention"; }
-        cursor.className = `cursor ${state}`;
-        pillLabel.textContent = label;
-        document.getElementById("dots").style.display = ["listening", "thinking", "working"].includes(state) ? "inline-flex" : "none";
+      const bubble = document.getElementById("bubble");
+      const stage = document.getElementById("stage");
+
+      // Natural size of each animation (see manifest.json in cursor-pack).
+      const SIZES = {
+        idle: [128, 128],
+        listening: [128, 128],
+        thinking: [128, 128],
+        working: [400, 260],
+        paused: [128, 128],
+        done: [128, 128],
+        error: [128, 128],
+        "fall-to-target": [420, 300],
+      };
+
+      let state = "idle";
+
+      function setState(next) {
+        if (!SIZES[next] || next === state) return;
+        state = next;
+        const [w, h] = SIZES[next];
+        cursor.src = `cursor-pack/cursors/cursor-${next}.html`;
+        cursor.width = w;
+        cursor.height = h;
       }
 
-      tauri.event.listen("overlay-update", (event) => {
-        const payload = event.payload;
-        if (payload.x !== undefined && payload.y !== undefined) {
-          cursorWrap.style.left = `${payload.x}px`;
-          cursorWrap.style.top = `${payload.y}px`;
+      function place(x, y) {
+        if (x === undefined) return;
+        cursor.style.left = x + "px";
+        cursor.style.top = y + "px";
+        // scale the big scene animations down so they read as a cursor
+        const [w] = SIZES[state];
+        cursor.style.transform = `translate(-50%, -50%) scale(${w > 200 ? 0.55 : 1})`;
+      }
+
+      tauri.event.listen("overlay-state", (e) => setState(e.payload));
+
+      tauri.event.listen("overlay-update", (e) => {
+        const p = e.payload;
+        place(p.x, p.y);
+        if (p.explanation) {
+          bubble.style.display = "block";
+          bubble.textContent = p.explanation;
+          if (p.x !== undefined) {
+            bubble.style.left = Math.min(p.x + 30, window.innerWidth - 360) + "px";
+            bubble.style.top = Math.max(p.y - 50, 4) + "px";
+          }
         }
-        setState("working");
-        if (payload.explanation) {
-          explanation.textContent = payload.explanation;
-          explanation.classList.add("show");
-        }
-        document.querySelectorAll(".box").forEach((node) => node.remove());
-        for (const box of payload.boxes || []) {
-          const node = document.createElement("div");
-          node.className = "box";
-          Object.assign(node.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` });
-          document.getElementById("stage").appendChild(node);
+        document.querySelectorAll(".box").forEach((n) => n.remove());
+        for (const b of p.boxes || []) {
+          const d = document.createElement("div");
+          d.className = "box";
+          Object.assign(d.style, { left: b.x + "px", top: b.y + "px", width: b.w + "px", height: b.h + "px" });
+          stage.appendChild(d);
         }
       });
-      tauri.event.listen("status", (event) => setState(event.payload));
-      tauri.event.listen("push-to-talk", () => setState("listening"));
-      tauri.event.listen("push-to-talk-release", () => setState("listening stopped"));
+
       tauri.event.listen("overlay-clear", () => {
-        explanation.classList.remove("show");
-        document.querySelectorAll(".box").forEach((node) => node.remove());
+        bubble.style.display = "none";
+        document.querySelectorAll(".box").forEach((n) => n.remove());
         setState("idle");
       });
-      tauri.event.listen("confirm-request", () => setState("paused"));
-      tauri.event.listen("confirm-clear", () => setState("working"));
     </script>
   </body>
 </html>
