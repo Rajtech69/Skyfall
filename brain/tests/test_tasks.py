@@ -380,6 +380,19 @@ def test_context_detects_terminal_and_settings() -> None:
     assert ctx2.settings_app
 
 
+def test_context_detects_focused_elevated_window() -> None:
+    ctx = context_from_frame(
+        frame(
+            uia={
+                "name": "Administrator: Command Prompt",
+                "role": "window",
+                "children": [{"name": "Prompt", "role": "document", "focused": True}],
+            }
+        )
+    )
+    assert ctx.elevated_window
+
+
 def test_context_defaults_empty() -> None:
     ctx = context_from_frame(frame())
     assert ctx == type(ctx)()

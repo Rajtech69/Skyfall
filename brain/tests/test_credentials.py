@@ -25,6 +25,6 @@ def test_credential_manager_roundtrip() -> None:
 def test_mask_never_reveals_the_key() -> None:
     masked = _mask("abcdefghijklmnop")
     assert "abcdefghijklmnop" not in masked
-    assert masked.startswith("abcd") and "mnop" in masked
+    assert masked == "******** (16 chars)"
     assert "(16 chars)" in masked
-    assert _mask("short") == "*****"
+    assert _mask("short") == "******** (5 chars)"
