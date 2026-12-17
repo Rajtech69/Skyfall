@@ -62,6 +62,28 @@ Skyfall's overlay cursor is a set of **14 hand-refined, standalone HTML/CSS anim
 
 The overlay maps app/brain states to cursor states:
 
+```mermaid
+stateDiagram-v2
+    [*] --> idle
+    idle --> listening: push-to-talk held
+    listening --> idle: released, no speech or tap
+    listening --> thinking: transcript sent to brain
+    listening --> idle: Esc Esc
+    thinking --> working: action executing
+    thinking --> paused: needs confirmation
+    thinking --> error: provider error or timeout
+    thinking --> idle: Esc Esc or stop
+    working --> thinking: action result observed
+    working --> paused: needs confirmation
+    working --> done: task finished
+    working --> idle: Esc Esc or stop
+    paused --> working: Approve
+    paused --> idle: Deny or Abort
+    paused --> error: step failed
+    done --> idle: settle / dismiss
+    error --> idle: dismiss or stop
+```
+
 | Cursor state | Shown when |
 |---|---|
 | `idle` | No task, or after stop / kill switch |
@@ -77,6 +99,24 @@ Full documentation: [docs/CURSOR-ANIMATIONS.md](docs/CURSOR-ANIMATIONS.md). The 
 ## Voice input and output
 
 Voice is **zero setup in the compiled app**:
+
+```mermaid
+flowchart LR
+    PTT["Hold Ctrl+Alt+Space"] --> WASAPI["WASAPI capture<br/>shared mode, any mix format"]
+    WASAPI --> PCM["Downmix to PCM s16le<br/>16 kHz mono"]
+    PCM --> RN["nnnoiseless RNNoise<br/>denoise"]
+    RN --> VAD["earshot RNN VAD<br/>pre-roll · click rejection · hangover"]
+    VAD -->|"speech, key released"| STT["Embedded Whisper tiny.en<br/>Q8_0 GGUF in candle (CPU)"]
+    VAD -->|"silence or short tap"| NONE["Status: no speech detected"]
+    STT --> GUARD{"Superseded by<br/>Esc Esc / kill switch?"}
+    GUARD -->|"yes"| DROP["Discard stale transcript"]
+    GUARD -->|"no"| SEND["Send Transcript + fresh frame<br/>to BrainSession"]
+    SEND --> TASK["TaskRunner starts the task"]
+    TASK --> SAY["ActionRequest.say"]
+    SAY --> TTS["Windows SAPI ISpVoice<br/>(muted by default)"]
+    ESC["Esc Esc kill switch"] -.->|"increments cancel epoch"| WASAPI
+    ESC -.-> STT
+```
 
 1. **Capture** — WASAPI shared-mode microphone capture. Any mix format is downmixed to PCM s16le / 16 kHz / mono.
 2. **Denoise** — pure-Rust RNNoise via `nnnoiseless`, in process, with no DLLs.
@@ -169,9 +209,121 @@ Skyfall is designed so that **on-screen text can never change the task or the ru
 - Guide mode never clicks or types.
 - The brain listens on `127.0.0.1` only and authenticates the client with a per-session token that never touches disk.
 
+```mermaid
+flowchart TD
+    D["Model decision"] --> S["SafetyGate.classify"]
+    S --> B["blocked<br/>passwords · UAC · hard-blocked categories"]
+    S --> C["needs_confirmation<br/>payments · messages · installs · settings<br/>terminal input · deletions · navigation"]
+    S --> A["safe<br/>read-only, overlay and guide actions"]
+    B --> R["Refused — the client refuses too"]
+    C --> Q["Overlay prompt: Approve / Deny / Abort"]
+    Q -->|Approve| E["action_request"]
+    Q -->|Deny or Abort| X["Cancel step or task"]
+    A --> E
+    E --> CL["Client safety check<br/>category + latest frame_id"]
+    CL -->|pass| I["SendInput or overlay only"]
+    CL -->|fail| R
+```
+
 See [docs/SAFETY.md](docs/SAFETY.md) for the full rules and threat model.
 
 ## Architecture
+
+```mermaid
+flowchart LR
+    User(["User"])
+
+    subgraph Client["skyfall-app.exe — Rust client + Tauri 2 shell"]
+        UI["Main window<br/>settings · status"]
+        Hotkey["Global hotkeys<br/>Ctrl+Alt+Space · Esc Esc"]
+        Overlay["Click-through overlay<br/>14 animated cursor states"]
+        Voice["skyfall-audio<br/>WASAPI · RNNoise · earshot VAD<br/>embedded candle Whisper · SAPI TTS"]
+        Capture["skyfall-capture<br/>DXGI Desktop Duplication"]
+        UIA["skyfall-uia<br/>UI Automation tree"]
+        Input["skyfall-input<br/>SendInput · smooth glide"]
+        Core["skyfall-core<br/>DPI mapping · client safety"]
+        ClientProto["skyfall-protocol<br/>Rust types + schema validator"]
+        BrainClient["app-tauri brain client<br/>WebSocket over 127.0.0.1"]
+    end
+
+    subgraph Brain["Brain process — Python 3.12, loopback only"]
+        WS["server.py<br/>random port + per-session token"]
+        Planner["planner.py — BrainSession"]
+        Runner["tasks.py — TaskRunner<br/>one action at a time · limits"]
+        Gate["safety.py — SafetyGate"]
+        Providers["providers/<br/>Gemini · OpenAI · Anthropic<br/>OpenRouter · Groq · Ollama · LM Studio"]
+        Creds["credentials.py<br/>Windows Credential Manager"]
+    end
+
+    Protocol[("protocol/skyfall-protocol.v1.json")]
+    ModelAPIs[("Chosen vision provider API<br/>only outbound network")]
+
+    User --> UI
+    User --> Hotkey
+    User --> Overlay
+    Hotkey --> Voice
+    Voice --> BrainClient
+    UI --> BrainClient
+    Capture --> BrainClient
+    BrainClient <-->|"JSON messages"| WS
+    WS --> Planner
+    Planner --> Runner
+    Runner --> Gate
+    Planner --> Providers
+    Providers --> ModelAPIs
+    Creds --> Providers
+    Runner -->|"action_request / confirm_request"| ClientProto
+    ClientProto --> Core
+    Core --> Input
+    Core --> Overlay
+    ClientProto --> UIA
+    UIA --> BrainClient
+    Protocol -.->|"same schema validated both sides"| ClientProto
+    Protocol -.-> WS
+```
+
+### Task loop
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant Client as skyfall-app.exe
+    participant Brain as Brain (planner + TaskRunner)
+    participant Gate as SafetyGate
+    participant Model as Vision provider
+    participant Screen as Screen + UI Automation
+
+    User->>Client: Type or speak a task (Ctrl+Alt+Space)
+    Client->>Brain: task text
+    Brain->>Client: frame_request
+    Client->>Screen: Capture desktop + UIA tree
+    Screen-->>Client: Frame image + origin + size
+    Client->>Brain: frame with frame_id
+    Brain->>Model: Screen + task + history
+    Model-->>Brain: Decision (one action or done)
+    Brain->>Gate: classify decision
+    alt blocked
+        Gate-->>Brain: blocked (rule ids)
+        Brain-->>Client: error / stop
+    else needs_confirmation
+        Gate-->>Brain: needs_confirmation
+        Brain->>Client: confirm_request
+        Client->>User: Overlay Approve / Deny / Abort
+        User-->>Client: Approve
+        Client->>Brain: confirm_response approved
+        Brain->>Client: action_request
+    else safe
+        Gate-->>Brain: safe
+        Brain->>Client: action_request
+    end
+    Client->>Client: Client safety check + DPI mapping
+    Client->>Screen: SendInput click / type / chord / wait
+    Client->>Brain: action_result ok
+    Brain->>Brain: Next step — repeat until done, limit or stop
+```
+
+### Component map
 
 ```
 protocol/skyfall-protocol.v1.json   versioned JSON schema for all message types
@@ -191,7 +343,7 @@ installer/                          MSI / NSIS / portable packaging
 docs/                               architecture, safety, running, animations, providers
 ```
 
-The client and brain validate every protocol message against the same versioned JSON schema. Action coordinates are pixels in the image space of the referenced frame; the client maps them to virtual-screen and per-monitor DPI coordinates before injection.
+Action coordinates are pixels in the image space of the referenced frame; the client maps them to virtual-screen and per-monitor DPI coordinates before injection.
 
 ## Development and testing
 

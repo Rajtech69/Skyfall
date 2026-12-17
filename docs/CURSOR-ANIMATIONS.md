@@ -16,6 +16,25 @@ transparent (body background removed) so they composite over the desktop.
 
 ## State mapping (brain/app -> cursor)
 
+```mermaid
+stateDiagram-v2
+    [*] --> idle
+    idle --> listening: push-to-talk held
+    listening --> thinking: transcript sent
+    listening --> idle: no speech / Esc Esc
+    thinking --> working: safe action runs
+    thinking --> paused: needs confirmation
+    thinking --> error: provider / timeout failure
+    working --> thinking: action result observed
+    working --> paused: needs confirmation
+    working --> done: task finished
+    working --> idle: Esc Esc / stop
+    paused --> working: Approve
+    paused --> idle: Deny / Abort / Esc Esc
+    done --> idle: settle
+    error --> idle: dismiss / stop
+```
+
 | Cursor state | Shown when |
 |---|---|
 | `idle` | no task, or after stop / kill switch |

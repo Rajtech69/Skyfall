@@ -11,6 +11,45 @@ Three loosely coupled parts:
    validated on both sides (Python: `jsonschema`; Rust: the in-house validator
    in `skyfall-protocol`, tested against the same file).
 
+```mermaid
+flowchart LR
+    subgraph Client["Windows client — skyfall-app.exe"]
+        UI["Tauri UI + overlay"]
+        Hotkey["Hotkeys + tray"]
+        Audio["skyfall-audio<br/>capture · VAD · STT · TTS"]
+        Capture["skyfall-capture + UIA"]
+        Input["skyfall-input + skyfall-core"]
+        RustProto["skyfall-protocol"]
+        WSClient["Brain client"]
+    end
+
+    subgraph Brain["Brain — Python 3.12"]
+        Server["server.py<br/>loopback WS + token auth"]
+        Planner["planner.py"]
+        Tasks["tasks.py — TaskRunner"]
+        Gate["safety.py — SafetyGate"]
+        Providers["providers/*"]
+        Creds["credentials.py"]
+    end
+
+    Schema[("skyfall-protocol.v1.json")]
+    Model[("Vision provider API")]
+
+    Hotkey --> Audio
+    UI --> WSClient
+    Audio --> WSClient
+    Capture --> WSClient
+    WSClient <-->|"WebSocket 127.0.0.1"| Server
+    Server --> Planner --> Tasks
+    Tasks --> Gate
+    Planner --> Providers --> Model
+    Creds --> Providers
+    Tasks -->|"action_request / confirm_request"| RustProto --> Input
+    RustProto --> UI
+    Schema -.-> RustProto
+    Schema -.-> Server
+```
+
 ## Discovery + auth
 
 1. Client spawns the brain process.
@@ -40,6 +79,56 @@ The loop: `transcript` starts a task → client sends `frame` → provider retur
 one `Decision` → the safety gate classifies it → `action_request` (or
 `confirm_request` first) → client executes and replies `action_result` → new
 frame → repeat until done, a limit trips, or the user stops.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Client as skyfall-app.exe
+    participant Brain as BrainSession + TaskRunner
+    participant Gate as SafetyGate
+    participant Provider as Vision provider
+
+    Client->>Brain: transcript or task
+    Brain->>Client: frame_request
+    Client->>Brain: frame(frame_id, image, origin, size_px)
+    Brain->>Provider: decision request
+    Provider-->>Brain: Decision (one action or done)
+    Brain->>Gate: classify(decision)
+    alt blocked
+        Gate-->>Brain: blocked
+        Brain-->>Client: stop / error
+    else needs_confirmation
+        Gate-->>Brain: needs_confirmation
+        Brain->>Client: confirm_request
+        Client-->>Brain: confirm_response(approved)
+        Brain->>Client: action_request
+    else safe
+        Gate-->>Brain: safe
+        Brain->>Client: action_request
+    end
+    Client->>Brain: action_result(ok)
+    Note over Brain: loop until done, limit, timeout or stop(kill_switch)
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> idle
+    idle --> capturing: task / push-to-talk
+    capturing --> transcribing: speech detected + released
+    transcribing --> thinking: transcript
+    transcribing --> idle: no speech / Esc Esc
+    thinking --> acting: safe action_request
+    thinking --> confirming: confirm_request
+    acting --> observing: action_result
+    observing --> thinking: next frame
+    observing --> done: done decision
+    confirming --> acting: approved
+    confirming --> idle: denied / aborted / Esc Esc
+    thinking --> error: provider / timeout failure
+    acting --> error: execution failure
+    error --> idle: dismissed or stopped
+    done --> idle: next task
+```
 
 Limits (announced in `hello`): max steps, task timeout, per-step timeout,
 "screen unchanged" strike count. The kill switch (`stop(kill_switch)`)
@@ -83,7 +172,27 @@ Push-to-talk (global hotkey) → WASAPI capture → PCM s16le/16 kHz/mono →
 voice-activity gate (rejects silence, clicks and background noise) → on
 release the embedded Whisper `tiny.en` Q8_0 GGUF runs locally through the
 pure-Rust `candle` runtime on CPU → client sends a final `transcript` plus a
-fresh `frame` to the brain. Everything for voice input (weights, tokenizer,
+fresh `frame` to the brain.
+
+```mermaid
+flowchart LR
+    PTT["Ctrl+Alt+Space"] --> WASAPI["WASAPI capture"]
+    WASAPI --> PCM["PCM s16le 16 kHz mono"]
+    PCM --> RN["nnnoiseless RNNoise"]
+    RN --> VAD["earshot RNN VAD"]
+    VAD -->|"speech + release"| STT["Embedded Whisper tiny.en<br/>candle CPU (GGUF in binary)"]
+    VAD -->|"silence / tap"| NONE["no speech detected"]
+    STT --> CHECK{"Cancelled by<br/>Esc Esc?"}
+    CHECK -->|"yes"| DISCARD["Discard transcript"]
+    CHECK -->|"no"| SEND["Transcript + fresh frame"]
+    SEND --> BRAIN["BrainSession → TaskRunner"]
+    BRAIN --> SAY["ActionRequest.say"]
+    SAY --> SAPI["Windows SAPI ISpVoice"]
+    ESC["Esc Esc"] -.-> WASAPI
+    ESC -.-> STT
+```
+
+Everything for voice input (weights, tokenizer,
 mel filters, config) is compiled into `skyfall-app.exe` under
 `crates/skyfall-audio/assets/whisper-tiny-en/`; there is no Python, external
 binary, model file or network step. If the user supplies and configures a
