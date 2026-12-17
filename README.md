@@ -1,404 +1,451 @@
-# Skyfall
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/skyfall-logo-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/skyfall-logo-light.png">
+    <img src="assets/skyfall-logo-light.png" alt="Skyfall" width="320">
+  </picture>
+</h1>
 
-**Skyfall is an open-source, Windows-native voice and screen agent** — the Windows counterpart of [Freefall](https://github.com/walidboulanouar/freefall) (macOS-only).
+<p align="center">
+  <a href="https://github.com/Rajtech69/Skyfall/actions/workflows/ci.yml"><img src="https://github.com/Rajtech69/Skyfall/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white" alt="Windows 10 or 11">
+  <img src="https://img.shields.io/badge/client-Rust%20%2B%20Tauri%202-5cc8ff" alt="Rust + Tauri 2">
+</p>
 
-You speak or type a task. Skyfall captures your screen, asks a vision-capable model for **one action at a time**, shows it on a click-through overlay, executes it through a safety gate, re-captures the screen, and repeats until the task is done or stopped.
+<p align="center"><b>The open-source Windows-native alternative to Freefall. Talk or type, it clicks.</b></p>
 
-- **Voice input works out of the box.** Push-to-talk → WASAPI capture → RNNoise → RNN voice gate → embedded Whisper `tiny.en` on the pure-Rust `candle` runtime. No Python venv, no `whisper-cli.exe`, no model download, no Settings paths.
-- **Voice output is built in.** Windows SAPI TTS, muted by default, toggled from the tray or Settings.
-- **Everything safety-critical is local.** Screen capture, input injection, the safety gate, voice capture and speech-to-text run on your PC. Planning uses the provider and API key you choose.
-- **14 animated cursor states** ship with the overlay. [Open the live gallery](client/crates/app-tauri/ui/cursor-pack/index.html) or jump to [Cursor animations](#cursor-animations).
+<p align="center">
+  <img src="assets/skyfall-hero.gif" alt="Skyfall in motion: you say what you want, Skyfall reads the screen, checks the next action and the overlay cursor falls onto Search and clicks it." width="420">
+</p>
 
-## Contents
+Skyfall is a voice and screen agent for Windows 10 and 11, and the Windows-native counterpart of [Freefall](https://github.com/walidboulanouar/freefall) (macOS-only). You speak or type a task; Skyfall captures the screen, asks a vision-capable model for **one action at a time**, shows it on a click-through overlay, executes it through a safety gate, re-captures the screen, and repeats until the task is done or stopped. It works with Gemini, OpenAI, Anthropic, OpenRouter, Groq, or a model on your own machine through Ollama or LM Studio.
 
-- [What Skyfall does](#what-skyfall-does)
-- [Cursor animations](#cursor-animations)
-- [Voice input and output](#voice-input-and-output)
-- [Quick start](#quick-start)
-- [Using Skyfall](#using-skyfall)
-- [Providers](#providers)
-- [Safety](#safety)
-- [Architecture](#architecture)
-- [Development and testing](#development-and-testing)
-- [Build the installers](#build-the-installers)
-- [Repository layout](#repository-layout)
-- [License](#license)
+## Install
 
-## What Skyfall does
+Windows 10 or 11, x64. There is no published release download yet: CI builds the installers on Windows runners.
 
-| Capability | Details |
-|---|---|
-| **One action at a time** | The brain asks for a single click, type, scroll, key chord, wait or done decision, then observes the result before the next step. |
-| **Screen understanding** | Multi-monitor DXGI Desktop Duplication capture with DPI-correct image coordinates, plus a Windows UI Automation tree for visible controls. |
-| **Safety gate** | Password fields and UAC are hard-blocked. Payments, messages, installs, settings, terminal input, deletions and browser navigation require confirmation. |
-| **Guide mode** | Skyfall can point, highlight and explain without clicking or typing. |
-| **Kill switch** | Press `Esc` twice quickly to stop the task, release the microphone and discard a partial utterance. |
-| **Overlay** | A transparent, click-through cursor with listening, thinking, working, paused, done and error states. |
-| **Local-first data** | API keys live in Windows Credential Manager. The brain listens on loopback only. |
-| **No accounts** | Skyfall does not create an account or send telemetry. |
+<p align="center">
+  <a href="https://github.com/Rajtech69/Skyfall/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/Get%20the%20installer-GitHub%20Actions-24292f?style=for-the-badge&logo=githubactions&logoColor=white" alt="Get the Skyfall installer from GitHub Actions"></a>
+</p>
 
-## Cursor animations
+Open **Actions → CI → Run workflow**, wait for the green run, and download the `skyfall-windows-installers` artifact:
 
-Skyfall's overlay cursor is a set of **14 hand-refined, standalone HTML/CSS animations**: 8 core states and 6 variants. Every state has its own motion language, accent color, status pill and a `prefers-reduced-motion` still pose.
+- `Skyfall_0.1.0_x64_en-US.msi` — WiX installer, per-user into `%LOCALAPPDATA%\Skyfall`, no admin prompt.
+- `Skyfall_0.1.0_x64-setup.exe` — NSIS setup.
 
-**Live gallery:** open [`client/crates/app-tauri/ui/cursor-pack/index.html`](client/crates/app-tauri/ui/cursor-pack/index.html) in any modern browser to see all 14 animations side by side with filtering, timing metadata, accent badges and links to every standalone file. The gallery is keyboard and screen-reader friendly.
+Both bundle a self-contained brain executable, so a normal install needs no Python and no `SKYFALL_BRAIN_CMD`. Launch Skyfall from the Start menu.
 
-| State / variant | Accent | Loop | Status pill | Motion |
-|---|---|---|---|---|
-| [**Idle**](client/crates/app-tauri/ui/cursor-pack/cursors/cursor-idle.html) | `#5CC8FF` | 3.6s | None | Weightless float with a breathing aura, clipped specular shimmer and ambient motes. |
-| [**Listening**](client/crates/app-tauri/ui/cursor-pack/cursors/cursor-listening.html) | `#5CC8FF` | 2.1s / 1.05s | Listening (live audio bars) | Three harmonic acoustic rings, reactive halo, rhythmic lean-in pulse and glowing tip. |
-| [**Thinking**](client/crates/app-tauri/ui/cursor-pack/cursors/cursor-thinking.html) | `#8B7BFF` | 1.8–5.6s | Thinking (3 bouncing dots) | Diagonal liquid-glass sheen sweep with three counter-orbiting neural sparks. |
-| [**Working**](client/crates/app-tauri/ui/cursor-pack/cursors/cursor-working.html) | `#5CC8FF` | 3.4s | Working (3 hopping dots) | Closed orbital glide, comet path streak, five motion-blur ghosts and banking tilt. |
-| [**Paused**](client/crates/app-tauri/ui/cursor-pack/cursors/cursor-paused.html) | `#FFC857` | 5.4s | Paused (breathing bars) | Warm amber resting sway with single-then-double blink cadence and specular eye glints. |
-| [**Done**](client/crates/app-tauri/ui/cursor-pack/cursors/cursor-done.html) | `#4ADE9A` | 3.2s | Done (fading mint pill) | Elastic arrival pop, confirmation ring, six burst sparkles and a spring-drawn checkmark. |
-| [**Error**](client/crates/app-tauri/ui/cursor-pack/cursors/cursor-error.html) | `#FF5C8A` | 3.2s | Error (fading coral pill) | Damped horizontal and rotational recoil, warning pulse ring and popping exclamation badge. |
-| [**Fall to Target**](client/crates/app-tauri/ui/cursor-pack/cursors/cursor-fall-to-target.html) | `#5CC8FF` | 5.0s | Clicked Search (mint toast) | Gravity-curved dive, dual bloom trail, aerodynamic stretch, impact rebound and radial sparks. |
-| [**Fall: Lock-on**](client/crates/app-tauri/ui/cursor-pack/cursors/variants/fall-lockon.html) | `#4ADE9A` | 5.0s | Clicked Send (mint toast) | Targeting brackets snap and laser-scan the button, flash mint on lock, then dive. |
-| [**Fall: Meteor**](client/crates/app-tauri/ui/cursor-pack/cursors/variants/fall-meteor.html) | `#5CC8FF` | 5.0s | Clicked target (post-impact toast) | Atmospheric re-entry, starfield, plasma trail, impact flash, camera shake and shockwaves. |
-| [**Paused: Curious**](client/crates/app-tauri/ui/cursor-pack/cursors/variants/paused-curious.html) | `#FFC857` | 6.4s | Paused (pulsing dot) | Pupils glance left, right and up with synchronized head tilts and a natural double-blink. |
-| [**Paused: Sleepy**](client/crates/app-tauri/ui/cursor-pack/cursors/variants/paused-sleepy.html) | `#FFC857` | 7.4s | Paused (breathing dot) | Drowsy eyelid droop, head nod, floating Zs and a springy startle wake-up. |
-| [**Working: Hopscotch**](client/crates/app-tauri/ui/cursor-pack/cursors/variants/working-hopscotch.html) | `#5CC8FF` | 6.0s | Working (hopping dots) | Anticipation crouch, parabolic leaps, landing squash, progress rail and pad ripples. |
-| [**Working: Radar**](client/crates/app-tauri/ui/cursor-pack/cursors/variants/working-radar.html) | `#5CC8FF` | 3.0s | Scanning (pulsing dot) | Phosphor radar sweep, crosshairs, sonar pulses, five pinging blips and a tracking cursor. |
+From a checkout, `install.bat` (or `install.ps1`) finds the MSI next to the script, downloads the latest CI artifact with the GitHub CLI (`gh`) if there is no local one, installs it, sets up `brain\.venv`, and offers to store your API key:
 
-The overlay maps app/brain states to cursor states:
-
-```mermaid
-stateDiagram-v2
-    [*] --> idle
-    idle --> listening: push-to-talk held
-    listening --> idle: released, no speech or tap
-    listening --> thinking: transcript sent to brain
-    listening --> idle: Esc Esc
-    thinking --> working: action executing
-    thinking --> paused: needs confirmation
-    thinking --> error: provider error or timeout
-    thinking --> idle: Esc Esc or stop
-    working --> thinking: action result observed
-    working --> paused: needs confirmation
-    working --> done: task finished
-    working --> idle: Esc Esc or stop
-    paused --> working: Approve
-    paused --> idle: Deny or Abort
-    paused --> error: step failed
-    done --> idle: settle / dismiss
-    error --> idle: dismiss or stop
+```powershell
+powershell -ExecutionPolicy Bypass -File install.ps1
 ```
+
+From source (needs Python 3.12, Rust stable for `x86_64-pc-windows-msvc`, Visual Studio Build Tools with the C++ workload, and the WebView2 runtime):
+
+```powershell
+git clone https://github.com/Rajtech69/Skyfall && cd Skyfall
+
+# 1. Python 3.12 brain
+cd brain
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -e .
+.venv\Scripts\python.exe -m skyfall.keys set gemini
+
+# 2. Windows app
+cd ..\client
+cargo run -p skyfall-app
+```
+
+The app spawns the brain automatically. If `skyfall-brain` is not on `PATH`, point it at your venv:
+
+```powershell
+$env:SKYFALL_BRAIN_CMD = "D:\path\to\Skyfall\brain\.venv\Scripts\python.exe -m skyfall.planner"
+cargo run -p skyfall-app
+```
+
+**First run.** In the app window, open **Provider & preferences**, pick a provider, choose a model that can read screenshots, paste its API key, and press **Save & configure**. The key goes to Windows Credential Manager, never a file. Then type a task and press **Start task**, or hold `Ctrl+Alt+Space` and speak. Voice input needs no setup at all: the microphone, denoiser, voice detector and Whisper model are built into `skyfall-app.exe` and run offline.
+
+## How it works
+
+<p align="center">
+  <img src="assets/diagrams/architecture.png" alt="Skyfall architecture: the Rust client (Tauri 2 shell, audio, capture, UIA, input, core and protocol crates) talks JSON over loopback to the Python brain (server, planner, task runner, safety gate, providers and credential manager), which calls the chosen vision provider API.">
+</p>
+
+Skyfall is two processes joined by one loopback WebSocket. The Rust client (`skyfall-app.exe`) captures the screen with DXGI Desktop Duplication, reads the focused window through Windows UI Automation, captures and transcribes voice locally, injects input, and draws the overlay. It spawns the Python 3.12 brain, which prints one JSON line with a random `127.0.0.1` port and a per-session token, then runs the planner loop, safety gate, task runner and provider adapters. All 12 message types are validated against `protocol/skyfall-protocol.v1.json` on both sides. The provider you choose is the only outbound network path.
+
+<p align="center">
+  <img src="assets/diagrams/task-loop.png" alt="Skyfall task loop: user task, frame capture, model decision, safety gate, optional confirmation, action execution and a fresh frame until done or stopped.">
+</p>
+
+1. You type a task or hold `Ctrl+Alt+Space`, speak, and release. The local transcript becomes the task.
+2. The client sends a fresh frame: a downscaled PNG/JPEG, its screen geometry and DPI scale, and a compact UI Automation tree of the focused window.
+3. The brain asks your provider for one decision: the next single action, or `done`.
+4. The safety gate classifies it as `safe`, `needs_confirmation` or `blocked`. Risky actions ask first in the app window.
+5. The client independently checks the action against its own safety rules and the stale-frame guard, shows it on the overlay, executes it, and reports the result.
+6. The client captures again and the loop repeats until the task is done, a limit or timeout trips, or you stop it.
+
+Model coordinates are pixels in the screenshot image. The client maps image pixels to virtual-screen pixels and then to per-monitor physical coordinates using the DPI scale, so mixed-DPI multi-monitor setups work without the model knowing about monitors.
+
+## Features
+
+<p align="center">
+  <img src="assets/cursor-gallery.png" alt="Skyfall cursor pack: all 14 animated cursor states, 8 core states and 6 variants, rendered from the real HTML/CSS shipped with the app.">
+</p>
+
+- **Native Windows app.** A Tauri 2 desktop shell with a task window, an always-on click-through overlay, a tray menu and global hotkeys. No Electron, no browser tab, no admin prompt to install. See [The Windows app](#the-windows-app).
+- **Offline voice input, zero setup.** Hold `Ctrl+Alt+Space`, speak, and release. WASAPI capture, pure-Rust RNNoise denoising, an `earshot` RNN voice gate and an embedded Whisper `tiny.en` model on the pure-Rust `candle` runtime all run inside the app. No Python venv, no `whisper-cli.exe`, no model download and no network.
+- **Spoken replies, off by default.** Replies are written on screen; turn on speech from the tray or Settings and they are spoken with the built-in Windows SAPI voice, locally. Muted by default.
+- **Any vision model.** Gemini, OpenAI, Anthropic, OpenRouter, Groq, or a local model on Ollama or LM Studio. The Settings panel loads each provider's model list, shows image support and context size, and warns about text-only models. Changing provider or model hot-swaps the brain's adapter. See [Use any model](#use-any-model).
+- **One action at a time.** The model picks a single move, click, drag, scroll, key chord, typed text, wait, overlay mark, UIA call or done decision, then observes the result before the next step. See [Action grammar](#action-grammar).
+- **Screen understanding.** Multi-monitor DXGI Desktop Duplication capture with DPI-correct coordinates, plus a Windows UI Automation tree for visible controls. Password field values are never read.
+- **Two modes: Act and Guide.** Act performs the task one gated action at a time. Guide only explains, points and highlights; it never clicks or types. The client refuses non-overlay actions in Guide mode even if asked.
+- **14 animated cursor states.** Every state is hand-refined HTML/CSS shipped with the app, previewed below and in the live gallery at [`client/crates/app-tauri/ui/cursor-pack/index.html`](client/crates/app-tauri/ui/cursor-pack/index.html). See [Cursor animations](#cursor-animations).
+- **Safety gate in both places.** The brain classifies every action and the client independently refuses blocked, unconfirmed or Guide-mode actions. See [Safety](#safety).
+- **Esc twice stops everything.** Press `Esc` twice within 600 ms from any app, including fullscreen ones, or click **Emergency stop**. The microphone is released immediately, any partial utterance is discarded, and the task stops.
+- **Loopback-only brain.** The brain listens on `127.0.0.1` with a random port and a per-session token that never touches disk. Every message is schema-validated on both sides.
+- **No account, no telemetry.** No sign-in, no analytics, no background upload. API keys live in Windows Credential Manager under service `skyfall`.
+
+## Command line
+
+Install the brain and manage keys from `brain\.venv`:
+
+```powershell
+cd brain
+.venv\Scripts\python.exe -m skyfall.keys set gemini       # prompts, hidden input
+.venv\Scripts\python.exe -m skyfall.keys get gemini       # prints only a masked hint
+.venv\Scripts\python.exe -m skyfall.keys list             # which providers have a key
+.venv\Scripts\python.exe -m skyfall.keys delete gemini
+```
+
+`set-stdin` reads one key line from stdin for scripts. Keys are stored under service `skyfall`, account `<provider>`.
+
+Run the brain on its own (the app normally spawns it):
+
+```powershell
+.venv\Scripts\python.exe -m skyfall.planner
+```
+
+Point a standalone brain at another provider or model with environment variables. Set both when switching provider, because the default model is Gemini's:
+
+```powershell
+$env:SKYFALL_PROVIDER = "openai"
+$env:SKYFALL_MODEL = "gpt-4o-mini"
+.venv\Scripts\python.exe -m skyfall.planner
+```
+
+| Variable | Default | What it does |
+|---|---|---|
+| `SKYFALL_PROVIDER` | `gemini` | Provider adapter for a standalone brain |
+| `SKYFALL_MODEL` | `gemini-3.8-flash` | Model ID sent to the provider |
+| `SKYFALL_MAX_STEPS` | `50` | Maximum actions per task |
+| `SKYFALL_STEP_TIMEOUT_MS` | `30000` | Time allowed for one action's result |
+| `SKYFALL_TASK_TIMEOUT_MS` | `600000` | Whole-task time budget |
+| `SKYFALL_BRAIN_CMD` | `skyfall-brain` (or bundled sidecar) | Command the app uses to start the brain |
+| `SKYFALL_WHISPER_EXE` | none | Optional `whisper-cli.exe` override |
+| `SKYFALL_WHISPER_MODEL` | none | Optional ggml model for that override |
+
+Provider keys are read from Windows Credential Manager first, then environment variables as a development fallback: `GEMINI_API_KEY` (or `GOOGLE_API_KEY`), `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`, or `<PROVIDER>_API_KEY`. Ollama and LM Studio run on loopback and need no key.
+
+For the full first-run guide and troubleshooting, see [docs/RUNNING.md](docs/RUNNING.md). To wire up another provider, see [docs/ADDING_A_PROVIDER.md](docs/ADDING_A_PROVIDER.md).
+
+## The Windows app
+
+<p align="center">
+  <img src="assets/skyfall-app.png" alt="The Skyfall main window with a task typed in, Act mode selected, an Emergency stop button, and the status card showing Skyfall is ready with Gemini 3.8 Flash." width="330">
+  <img src="assets/skyfall-settings.png" alt="Skyfall Provider and preferences panel: provider, filterable model list with image and context info, API key field, optional Whisper override fields, Mute spoken replies checkbox, Load models and Save and configure buttons." width="330">
+</p>
+
+**Talk: hold `Ctrl+Alt+Space`** from any app, speak, and release. Or type in the window and press `Enter` (use `Shift+Enter` for a new line). While you hold the shortcut the status moves through `listening…` → `transcribing speech…` → `heard: …`; silence or very short taps show `no speech detected`. The status card, overlay cursor and tray reflect what is happening, from thinking to paused-for-approval to done.
+
+**Two modes.** Pick one in the window or from the tray:
+
+| Mode | What it does | Your mouse and keyboard |
+|---|---|---|
+| Act (default) | Plans and executes one action at a time through the safety gate. Safe actions run; risky ones wait for your decision. | Skyfall moves the real pointer and types through SendInput while it works. |
+| Guide | Explains and points at the screen: highlights, arrows and dots on the overlay. Never clicks or types. | Untouched. The brain allows only `highlight`, `point_at` and `wait`, and the client refuses every other action. |
+
+**Confirmation before risky steps.** When the gate flags an action, the cursor pauses and the app window shows what needs approval and why: **Approve action**, **Deny**, or **Stop task**. The prompt is one action only and auto-denies when its timeout expires (30 seconds by default). Denying rejects that action; Stop task ends the whole task.
+
+**Tray menu.** Act mode, Guide mode, Mute spoken replies (toggle), Quit Skyfall.
+
+**Global hotkeys.** `Ctrl+Alt+Space` push-to-talk; `Esc` twice within 600 ms emergency stop. Both are registered globally; the kill switch polls async key state so it works even over fullscreen apps.
+
+**Settings panel.** Provider, filterable model list with image/context metadata, API key (Show/Hide; saved to Windows Credential Manager and never shown again), optional `whisper-cli.exe` and ggml model override, Mute spoken replies checkbox, Load models and Save & configure. Changing mode, provider, model or mute updates the running brain immediately over the loopback session.
+
+**Voice output.** Spoken replies use Windows SAPI TTS and are muted by default. Uncheck **Mute spoken replies** in Settings or toggle it from the tray to hear the model's optional `say` replies.
+
+**Cursor states in the app.** The overlay maps app and brain states to cursor animations:
+
+<p align="center">
+  <img src="assets/diagrams/cursor-states.png" alt="Skyfall cursor state diagram showing transitions between idle, listening, thinking, working, paused, done and error.">
+</p>
 
 | Cursor state | Shown when |
 |---|---|
 | `idle` | No task, or after stop / kill switch |
 | `listening` | Push-to-talk is held and the microphone is capturing |
-| `thinking` | A transcript arrived and the model is deciding |
-| `working` | An action is executing or the result is being observed |
-| `paused` | Waiting for Approve / Deny / Abort |
+| `thinking` | A transcript or task is being processed and the model is deciding |
+| `working` | An action is executing or its result is being observed |
+| `paused` | Waiting for Approve / Deny / Stop task |
 | `done` | The task finished |
 | `error` | Provider error, timeout or failed step |
 
-Full documentation: [docs/CURSOR-ANIMATIONS.md](docs/CURSOR-ANIMATIONS.md). The machine-readable catalog is [`manifest.json`](client/crates/app-tauri/ui/cursor-pack/manifest.json), and each animation is a standalone file under `client/crates/app-tauri/ui/cursor-pack/cursors/`.
+## Cursor animations
 
-## Voice input and output
+Skyfall's overlay cursor is a set of **14 hand-refined animations**: 8 core states and 6 variants, rendered from the real HTML/CSS files that ship with the app. Every state has its own motion language, accent color, status pill and a `prefers-reduced-motion` still pose. The full catalog is in [`manifest.json`](client/crates/app-tauri/ui/cursor-pack/manifest.json) and [docs/CURSOR-ANIMATIONS.md](docs/CURSOR-ANIMATIONS.md), and the standalone files live under [`client/crates/app-tauri/ui/cursor-pack/cursors/`](client/crates/app-tauri/ui/cursor-pack/cursors/).
 
-Voice is **zero setup in the compiled app**:
+### Core states
 
-```mermaid
-flowchart LR
-    PTT["Hold Ctrl+Alt+Space"] --> WASAPI["WASAPI capture<br/>shared mode, any mix format"]
-    WASAPI --> PCM["Downmix to PCM s16le<br/>16 kHz mono"]
-    PCM --> RN["nnnoiseless RNNoise<br/>denoise"]
-    RN --> VAD["earshot RNN VAD<br/>pre-roll · click rejection · hangover"]
-    VAD -->|"speech, key released"| STT["Embedded Whisper tiny.en<br/>Q8_0 GGUF in candle (CPU)"]
-    VAD -->|"silence or short tap"| NONE["Status: no speech detected"]
-    STT --> GUARD{"Superseded by<br/>Esc Esc / kill switch?"}
-    GUARD -->|"yes"| DROP["Discard stale transcript"]
-    GUARD -->|"no"| SEND["Send Transcript + fresh frame<br/>to BrainSession"]
-    SEND --> TASK["TaskRunner starts the task"]
-    TASK --> SAY["ActionRequest.say"]
-    SAY --> TTS["Windows SAPI ISpVoice<br/>(muted by default)"]
-    ESC["Esc Esc kill switch"] -.->|"increments cancel epoch"| WASAPI
-    ESC -.-> STT
+<table>
+<tr>
+<td align="center" width="50%">
+<img src="assets/cursor-previews/idle.gif" width="360" alt="Idle cursor animation"><br>
+<strong>Idle</strong> · <code>#5CC8FF</code> · loop 3.6s<br>
+<sub>Weightless float with a breathing aura, clipped specular shimmer and ambient floating motes. Status pill: none, intentionally unobtrusive.</sub>
+</td>
+<td align="center" width="50%">
+<img src="assets/cursor-previews/listening.gif" width="360" alt="Listening cursor animation"><br>
+<strong>Listening</strong> · <code>#5CC8FF</code> · loop 2.1s / 1.05s<br>
+<sub>Three harmonic acoustic rings, reactive halo, rhythmic lean-in pulse and a glowing tip dot. Status pill: Listening with live audio bars.</sub>
+</td>
+</tr>
+<tr>
+<td align="center" width="50%">
+<img src="assets/cursor-previews/thinking.gif" width="360" alt="Thinking cursor animation"><br>
+<strong>Thinking</strong> · <code>#8B7BFF</code> · loop 1.8–5.6s<br>
+<sub>Clipped diagonal liquid-glass sheen sweep with three counter-orbiting neural sparks. Status pill: Thinking with 3 bouncing violet dots.</sub>
+</td>
+<td align="center" width="50%">
+<img src="assets/cursor-previews/working.gif" width="360" alt="Working cursor animation"><br>
+<strong>Working</strong> · <code>#5CC8FF</code> · loop 3.4s<br>
+<sub>Closed orbital glide with a comet path streak, five motion-blur ghosts and banking tilt. Status pill: Working with 3 hopping cyan dots.</sub>
+</td>
+</tr>
+<tr>
+<td align="center" width="50%">
+<img src="assets/cursor-previews/paused.gif" width="360" alt="Paused cursor animation"><br>
+<strong>Paused</strong> · <code>#FFC857</code> · loop 5.4s<br>
+<sub>Warm amber resting sway with a single-then-double blink cadence, eye glints and soft blush. Status pill: Paused with breathing amber bars.</sub>
+</td>
+<td align="center" width="50%">
+<img src="assets/cursor-previews/done.gif" width="360" alt="Done cursor animation"><br>
+<strong>Done</strong> · <code>#4ADE9A</code> · loop 3.2s<br>
+<sub>Elastic arrival pop, expanding confirmation ring, six burst sparkles and a spring-drawn checkmark. Status pill: Done, an auto-fading mint pill.</sub>
+</td>
+</tr>
+<tr>
+<td align="center" width="50%">
+<img src="assets/cursor-previews/error.gif" width="360" alt="Error cursor animation"><br>
+<strong>Error</strong> · <code>#FF5C8A</code> · loop 3.2s<br>
+<sub>Damped horizontal and rotational recoil shake, warning pulse ring and a popping exclamation badge. Status pill: Error, an auto-fading coral pill.</sub>
+</td>
+<td align="center" width="50%">
+<img src="assets/cursor-previews/fall-to-target.gif" width="360" alt="Fall to Target cursor animation"><br>
+<strong>Fall to Target</strong> · <code>#5CC8FF</code> · loop 5.0s<br>
+<sub>Gravity-curved dive with dual-layer bloom trail, aerodynamic stretch, impact rebound and radial sparks. Status pill: Clicked Search, a mint toast.</sub>
+</td>
+</tr>
+</table>
+
+### Variants
+
+<table>
+<tr>
+<td align="center" width="50%">
+<img src="assets/cursor-previews/fall-lock-on.gif" width="360" alt="Fall: Lock-on cursor animation"><br>
+<strong>Fall: Lock-on</strong> · <code>#4ADE9A</code> · loop 5.0s<br>
+<sub>Targeting brackets snap and laser-scan the button, flash mint on lock, then the cursor dives straight down. Status pill: Clicked Send.</sub>
+</td>
+<td align="center" width="50%">
+<img src="assets/cursor-previews/fall-meteor.gif" width="360" alt="Fall: Meteor cursor animation"><br>
+<strong>Fall: Meteor</strong> · <code>#5CC8FF</code> · loop 5.0s<br>
+<sub>Atmospheric re-entry with twinkling stars, plasma trail, impact flash, camera shake and shockwaves. Status pill: Clicked target.</sub>
+</td>
+</tr>
+<tr>
+<td align="center" width="50%">
+<img src="assets/cursor-previews/paused-curious.gif" width="360" alt="Paused: Curious cursor animation"><br>
+<strong>Paused: Curious</strong> · <code>#FFC857</code> · loop 6.4s<br>
+<sub>Pupils glance left, right and up with synchronized head tilts and a natural double-blink. Status pill: Paused with a pulsing dot.</sub>
+</td>
+<td align="center" width="50%">
+<img src="assets/cursor-previews/paused-sleepy.gif" width="360" alt="Paused: Sleepy cursor animation"><br>
+<strong>Paused: Sleepy</strong> · <code>#FFC857</code> · loop 7.4s<br>
+<sub>Drowsy eyelid droop, head nod, floating Zs and a springy startle wake-up. Status pill: Paused with a breathing dot.</sub>
+</td>
+</tr>
+<tr>
+<td align="center" width="50%">
+<img src="assets/cursor-previews/working-hopscotch.gif" width="360" alt="Working: Hopscotch cursor animation"><br>
+<strong>Working: Hopscotch</strong> · <code>#5CC8FF</code> · loop 6.0s<br>
+<sub>Anticipation crouch, parabolic stepping-stone leaps with landing squash, progress rail and pad ripples. Status pill: Working with hopping dots.</sub>
+</td>
+<td align="center" width="50%">
+<img src="assets/cursor-previews/working-radar.gif" width="360" alt="Working: Radar cursor animation"><br>
+<strong>Working: Radar</strong> · <code>#5CC8FF</code> · loop 3.0s<br>
+<sub>Phosphor-persistence radar sweep with crosshairs, sonar pulses, five pinging blips and a tracking cursor. Status pill: Scanning with a pulsing dot.</sub>
+</td>
+</tr>
+</table>
+
+The **live gallery** at [`client/crates/app-tauri/ui/cursor-pack/index.html`](client/crates/app-tauri/ui/cursor-pack/index.html) adds category filters, timing metadata, accent badges and links to every standalone file, and is keyboard and screen-reader friendly.
+
+## Use any model
+
+| App provider | Default model | API key | Endpoint |
+|---|---|---|---|
+| Google Gemini (`gemini`) | `gemini-3.8-flash` | `GEMINI_API_KEY` or `GOOGLE_API_KEY` | `generativelanguage.googleapis.com` |
+| OpenAI (`openai`) | `gpt-4o-mini` | `OPENAI_API_KEY` | `api.openai.com` |
+| Anthropic (`anthropic`) | `claude-sonnet-4-5` | `ANTHROPIC_API_KEY` | `api.anthropic.com` |
+| OpenRouter (`openrouter`) | `deepseek/deepseek-v4.1-flash-1214` | `OPENROUTER_API_KEY` | `openrouter.ai` |
+| Groq (`groq`) | `llama-3.3-70b-versatile` | `GROQ_API_KEY` | `api.groq.com` |
+| Ollama (`ollama`) | `llava` | none | `http://127.0.0.1:11434` (loopback only) |
+| LM Studio (`lmstudio`) | `local-model` | none | `http://127.0.0.1:1234` (loopback only) |
+
+Pick a **vision-capable** model: the task needs the screenshot. The Settings panel loads each provider's model catalog, flags image input and context size, and warns when a model is text-only; the stored key is used only for requests to that provider. Ollama and LM Studio adapters are fixed to loopback addresses.
+
+Every adapter is a small HTTP client: no vendor SDKs. Requests carry the system rules, your task, the plan and recent action history, the compact UIA tree, and the latest screenshot. The provider returns one JSON decision with an optional explanation, optional spoken reply, plan updates, and either one action or `done`.
+
+Keys are stored in **Windows Credential Manager** under service `skyfall`, one entry per provider. Environment variables exist as a development and CI fallback. Keys are never written to settings files or logs, and `skyfall.keys get` prints only a masked hint.
+
+## Action grammar
+
+The model does not script your PC. Every turn it returns one decision containing at most one action, in screenshot pixels of the frame it was given:
+
+```json
+{
+  "explanation": "Click the Search button.",
+  "say": null,
+  "done": false,
+  "plan": [{"id": "s1", "title": "Search for the forecast", "status": "active"}],
+  "action": {"kind": "click", "x": 412, "y": 286, "button": "left", "clicks": 1}
+}
 ```
 
-1. **Capture** — WASAPI shared-mode microphone capture. Any mix format is downmixed to PCM s16le / 16 kHz / mono.
-2. **Denoise** — pure-Rust RNNoise via `nnnoiseless`, in process, with no DLLs.
-3. **Voice gate** — pure-Rust `earshot` RNN VAD with pre-roll, click rejection and an automatic end-of-utterance hangover.
-4. **Speech-to-text** — Whisper `tiny.en` Q8_0 GGUF (~42 MB) compiled into `skyfall-app.exe` and run by the pure-Rust `candle` runtime on CPU. No Python, no external executable, no model download and no network.
-5. **Speech output** — Windows SAPI voice (`ISpVoice`). Spoken replies are muted by default; enable them from the tray or the Settings panel.
+| Action kind | Fields | What it does |
+|---|---|---|
+| `mouse_move` | `x`, `y` | Moves the pointer with the smooth glide. |
+| `click` | `x`, `y`, optional `button` (`left`/`right`/`middle`), `clicks` (1 or 2) | Clicks at a screenshot pixel. |
+| `drag` | `from`, `to` (`{x,y}`), optional `button` | Drags between two points. |
+| `scroll` | `x`, `y`, `delta` (-100..100; positive scrolls up) | Scrolls the wheel. |
+| `key` | `combo` | Strictly parsed chord such as `ctrl+shift+t`, `enter` or `win`; at most one each of `ctrl`, `alt`, `shift`, `win`, then a key name or single character. |
+| `type_text` | `text` (up to 4096 chars), optional `pos` | Optionally clicks `pos`, then types the text. |
+| `wait` | `ms` (100..10000) | Waits. |
+| `highlight` | `rect` (`{x,y,w,h}`) | Draws an overlay box only, never input. Allowed in Guide mode. |
+| `point_at` | `x`, `y` | Draws an overlay dot/arrow only, never input. Allowed in Guide mode. |
+| `uia` | `ref`, `method` (`invoke`, `set_value`, `toggle`, `select`, `expand`, `focus`), optional `value`, `pos`, `fallback_click` | Drives a control from the frame's UI Automation tree; optional fallback click. |
 
-Hold **`Ctrl+Alt+Space`**, speak, and release. The status moves through `listening…` → `transcribing speech…` → `heard: …`. Silence and very short taps show `no speech detected`. Press **`Esc` twice** to cancel capture and stop everything.
+Coordinates are pixels in the screenshot image the model saw. The client rejects any action whose `frame_id` is not its latest frame (`stale_frame`), and returns structured error codes (`guide_mode`, `blocked_by_gate`, `unsupported`, `outside_frame`, `input_failed`, `uia_failed`, `cancelled`, `internal`) that the brain feeds back on the next turn.
 
-An external `whisper-cli.exe` + ggml model remains available as an **optional override** in Settings or via `SKYFALL_WHISPER_EXE` / `SKYFALL_WHISPER_MODEL`. Both files must exist; otherwise the embedded model is used automatically.
+`highlight` and `point_at` are the only overlay-only actions; `wait` is also permitted in Guide mode. The task stops with one of `task_done`, `user_stop`, `kill_switch`, `max_steps`, `task_timeout`, `step_timeout`, `no_change`, `error` or `session_end`.
 
-## Quick start
+## What leaves your computer
 
-### Use a release build
+While Skyfall runs, it sends a screenshot to the vision model you choose for every planning turn. Your task, plan and action history, and the focused window's accessibility text go with it. That is the deal of a hosted screen agent, and the app makes it explicit before it sends anything.
 
-CI produces the Windows installers and a portable build. Install Skyfall, launch it from the Start menu, add a provider key in Settings, then type or hold `Ctrl+Alt+Space` and speak.
+With **Ollama or LM Studio** on `127.0.0.1`, nothing leaves your PC: the only outbound path is your own loopback server. With **Gemini, OpenAI, Anthropic, OpenRouter or Groq**, only the provider you picked receives the request, over HTTPS, with your key.
 
-### Run from source
+| What | When | Where it goes |
+|---|---|---|
+| Screenshot frame (downscaled PNG/JPEG) and window geometry | Every planning turn | The provider and model you picked |
+| Task text, plan and recent action history | With every frame | The provider you picked |
+| Accessibility tree of the focused window (capped at 4,000 chars; password fields never read) | With every frame | The provider you picked |
+| Your voice audio | Never | Stays on this PC: WASAPI → RNNoise → earshot VAD → embedded Whisper `tiny.en` |
+| Transcript | As your task, then in the prompt | The provider you picked |
+| Spoken replies | Never | Stays on this PC: Windows SAPI TTS |
+| API keys | When you call a provider | Windows Credential Manager locally; sent only to that provider |
+| Microphone control, capture, overlay, input injection | Always | Local processes only |
+| Telemetry, analytics, accounts | Never | There are none |
 
-**Requirements**
-
-| Tool | Why |
-|---|---|
-| Windows 10/11 | Target OS |
-| WebView2 runtime | Tauri webview (preinstalled on Windows 11) |
-| Rust stable (MSVC) | Client and Tauri shell |
-| Visual Studio Build Tools (C++ workload) | MSVC linker for Rust |
-| Python 3.12 | Brain development and packaging |
-
-```powershell
-# 1. Install the brain (source checkout only; release installers bundle it)
-cd brain
-python -m venv .venv
-.venv\Scripts\python.exe -m pip install -e .
-
-# 2. Store a provider key in Windows Credential Manager
-.venv\Scripts\python -m skyfall.keys set gemini
-
-# 3. Build and run the Windows shell
-cd ..\client
-cargo run -p skyfall-app
-```
-
-The shell launches the brain automatically. If `skyfall-brain` is not on `PATH`, point it at the venv:
-
-```powershell
-$env:SKYFALL_BRAIN_CMD = "D:\path\to\skyfall\brain\.venv\Scripts\python.exe -m skyfall.planner"
-cargo run -p skyfall-app
-```
-
-See [docs/RUNNING.md](docs/RUNNING.md) for the full first-run guide and troubleshooting.
-
-## Using Skyfall
-
-1. **Describe the task** — type it in the main window and press Send, or hold `Ctrl+Alt+Space` and speak.
-2. **Watch the overlay** — the cursor glides to the target and the next action is highlighted.
-3. **Approve risky steps** — payments, messages, installs, settings changes, terminal input, deletions and browser navigation raise an Approve / Deny / Abort prompt.
-4. **Stop anytime** — `Esc` twice, the tray **Stop** action, or the stop button in the window.
-
-Useful controls:
-
-| Control | Action |
-|---|---|
-| `Ctrl+Alt+Space` | Push-to-talk voice input |
-| `Esc` twice | Emergency stop / kill switch |
-| Tray menu | Act mode, Guide mode, mute spoken replies, quit |
-| Settings panel | Provider, model, API key, voice mute, optional Whisper override |
-
-## Providers
-
-Skyfall supports vision-capable providers through a shared adapter layer:
-
-- Gemini
-- OpenAI
-- Anthropic
-- OpenRouter
-- Groq
-- Ollama (loopback only)
-- LM Studio (loopback only)
-
-API keys are stored in **Windows Credential Manager** (service `skyfall`), never in the repository or a settings file. Environment variables are available as a development fallback.
+The brain is a WebSocket bound to `127.0.0.1` on a random port. Its per-session token is passed in memory from the spawned process and never written to disk. The protocol is schema-validated on both sides, with a 16 MiB message cap. One file details the whole flow: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Safety
 
-Skyfall is designed so that **on-screen text can never change the task or the rules**. Text read from the screen is untrusted data, and context heuristics can only make the safety gate more cautious.
+Skyfall is designed so that **on-screen text can never change the task or the rules**. Text read from the screen is untrusted data; the provider prompt says so, and the safety gate runs deterministic rules on the action plus context reported by the client, never on free text the model wrote.
 
-- Password fields and UAC are hard-blocked.
-- Risky actions require explicit confirmation.
-- The client independently refuses blocked or unconfirmed actions, even if the brain asks for them.
-- Guide mode never clicks or types.
-- The brain listens on `127.0.0.1` only and authenticates the client with a per-session token that never touches disk.
+<p align="center">
+  <img src="assets/diagrams/safety-gate.png" alt="Skyfall safety gate flow: model decisions are classified as blocked, needs_confirmation or safe; the overlay asks for Approve, Deny or Stop task on risky actions, and the client independently checks every action before SendInput or overlay-only execution.">
+</p>
 
-```mermaid
-flowchart TD
-    D["Model decision"] --> S["SafetyGate.classify"]
-    S --> B["blocked<br/>passwords · UAC · hard-blocked categories"]
-    S --> C["needs_confirmation<br/>payments · messages · installs · settings<br/>terminal input · deletions · navigation"]
-    S --> A["safe<br/>read-only, overlay and guide actions"]
-    B --> R["Refused — the client refuses too"]
-    C --> Q["Overlay prompt: Approve / Deny / Abort"]
-    Q -->|Approve| E["action_request"]
-    Q -->|Deny or Abort| X["Cancel step or task"]
-    A --> E
-    E --> CL["Client safety check<br/>category + latest frame_id"]
-    CL -->|pass| I["SendInput or overlay only"]
-    CL -->|fail| R
-```
+- **Hard blocks.** Password fields and UAC are never touched. While a password field is focused, `type_text`, `key` and `uia` are `blocked`; while a UAC prompt is visible, every input action is `blocked`. The UI Automation reader skips password field values.
+- **Confirmation before risky actions.** Payments and checkouts, sending messages, changes in system or security settings, software installs, deleting files or running delete commands, terminal input, browser navigation and typing into elevated windows require **Approve action** first. Dangerous key combos (`win+r`, `ctrl+shift+esc`, `ctrl+alt+delete`, `win+x`) are flagged too. Each confirmation covers one action and auto-denies after 30 seconds.
+- **Defense in depth.** The Python gate classifies actions; the Rust client independently refuses `blocked` actions, any `needs_confirmation` action that was not approved, Guide-mode input, stale frames and out-of-frame coordinates. A provider error or prompt-injected reply cannot bypass the client.
+- **Guide mode never acts.** The brain allows only `highlight`, `point_at` and `wait`, and the client refuses all input actions itself.
+- **Esc twice stops everything.** Two `Esc` presses within 600 ms release the microphone, discard a partial utterance, clear the overlay and stop the task from any app. The window's **Emergency stop** button does the same.
+- **Bounded runs.** Defaults are 50 steps, 30 seconds per step, 10 minutes per task and 3 unchanged frames before stopping. Every limit ends in a clean `stop` message.
+- **Secrets stay in Windows Credential Manager.** No keys in files, no keys in logs.
+- **Loopback-only, token-authenticated brain.** Bound to `127.0.0.1`; the first message must be `hello` with the matching per-session token or the server closes.
 
-See [docs/SAFETY.md](docs/SAFETY.md) for the full rules and threat model.
+Full rules and threat model: [docs/SAFETY.md](docs/SAFETY.md). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
-## Architecture
+## FAQ
 
-```mermaid
-flowchart LR
-    User(["User"])
+**Do I need an API key?** Not for voice or for local models. Voice input is fully offline and needs no key. For a hosted vision model, store a key with `python -m skyfall.keys set <provider>` or paste it in Settings. Ollama and LM Studio on `127.0.0.1` need no key.
 
-    subgraph Client["skyfall-app.exe — Rust client + Tauri 2 shell"]
-        UI["Main window<br/>settings · status"]
-        Hotkey["Global hotkeys<br/>Ctrl+Alt+Space · Esc Esc"]
-        Overlay["Click-through overlay<br/>14 animated cursor states"]
-        Voice["skyfall-audio<br/>WASAPI · RNNoise · earshot VAD<br/>embedded candle Whisper · SAPI TTS"]
-        Capture["skyfall-capture<br/>DXGI Desktop Duplication"]
-        UIA["skyfall-uia<br/>UI Automation tree"]
-        Input["skyfall-input<br/>SendInput · smooth glide"]
-        Core["skyfall-core<br/>DPI mapping · client safety"]
-        ClientProto["skyfall-protocol<br/>Rust types + schema validator"]
-        BrainClient["app-tauri brain client<br/>WebSocket over 127.0.0.1"]
-    end
+**Does my voice leave the PC?** No. The microphone goes through WASAPI capture, RNNoise denoising, an earshot voice gate and the embedded Whisper `tiny.en` model on the candle runtime, all in process inside `skyfall-app.exe`. There is no network call, no external executable and no model download. The resulting transcript is then sent with your task like typed text.
 
-    subgraph Brain["Brain process — Python 3.12, loopback only"]
-        WS["server.py<br/>random port + per-session token"]
-        Planner["planner.py — BrainSession"]
-        Runner["tasks.py — TaskRunner<br/>one action at a time · limits"]
-        Gate["safety.py — SafetyGate"]
-        Providers["providers/<br/>Gemini · OpenAI · Anthropic<br/>OpenRouter · Groq · Ollama · LM Studio"]
-        Creds["credentials.py<br/>Windows Credential Manager"]
-    end
+**Do I need Python or extra installs?** Not for the packaged MSI/EXE: it bundles a self-contained brain. A source checkout needs Python 3.12 for the brain and Rust stable plus Visual Studio Build Tools (C++ workload) and WebView2 for the app.
 
-    Protocol[("protocol/skyfall-protocol.v1.json")]
-    ModelAPIs[("Chosen vision provider API<br/>only outbound network")]
+**How do I turn on spoken replies?** They are muted by default. Uncheck **Mute spoken replies** in Settings, or toggle it from the tray menu. Replies are spoken locally with Windows SAPI TTS.
 
-    User --> UI
-    User --> Hotkey
-    User --> Overlay
-    Hotkey --> Voice
-    Voice --> BrainClient
-    UI --> BrainClient
-    Capture --> BrainClient
-    BrainClient <-->|"JSON messages"| WS
-    WS --> Planner
-    Planner --> Runner
-    Runner --> Gate
-    Planner --> Providers
-    Providers --> ModelAPIs
-    Creds --> Providers
-    Runner -->|"action_request / confirm_request"| ClientProto
-    ClientProto --> Core
-    Core --> Input
-    Core --> Overlay
-    ClientProto --> UIA
-    UIA --> BrainClient
-    Protocol -.->|"same schema validated both sides"| ClientProto
-    Protocol -.-> WS
-```
+**Where are my keys stored?** In Windows Credential Manager under service `skyfall`, one entry per provider. Environment variables are only a development fallback. `skyfall.keys list` shows which providers have a key; `get` shows a masked hint, never the key.
 
-### Task loop
+**Will it take over my mouse?** In Act mode, Skyfall moves the real pointer and types through SendInput while it executes actions. In Guide mode it never does, and overlay-only actions never touch input. Press `Esc` twice or **Emergency stop** to stop immediately; Skyfall does not pause on its own when you move the mouse or type.
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor User
-    participant Client as skyfall-app.exe
-    participant Brain as Brain (planner + TaskRunner)
-    participant Gate as SafetyGate
-    participant Model as Vision provider
-    participant Screen as Screen + UI Automation
+**Which models can I use?** Any vision-capable model from Gemini, OpenAI, Anthropic, OpenRouter, Groq, Ollama or LM Studio. Settings loads the provider's model list, shows image support and context size, and warns when you pick a text-only model.
 
-    User->>Client: Type or speak a task (Ctrl+Alt+Space)
-    Client->>Brain: task text
-    Brain->>Client: frame_request
-    Client->>Screen: Capture desktop + UIA tree
-    Screen-->>Client: Frame image + origin + size
-    Client->>Brain: frame with frame_id
-    Brain->>Model: Screen + task + history
-    Model-->>Brain: Decision (one action or done)
-    Brain->>Gate: classify decision
-    alt blocked
-        Gate-->>Brain: blocked (rule ids)
-        Brain-->>Client: error / stop
-    else needs_confirmation
-        Gate-->>Brain: needs_confirmation
-        Brain->>Client: confirm_request
-        Client->>User: Overlay Approve / Deny / Abort
-        User-->>Client: Approve
-        Client->>Brain: confirm_response approved
-        Brain->>Client: action_request
-    else safe
-        Gate-->>Brain: safe
-        Brain->>Client: action_request
-    end
-    Client->>Client: Client safety check + DPI mapping
-    Client->>Screen: SendInput click / type / chord / wait
-    Client->>Brain: action_result ok
-    Brain->>Brain: Next step — repeat until done, limit or stop
-```
+**Do I need whisper.cpp?** No. Speech-to-text is built into the app. The two Whisper fields in Settings are an optional override for your own `whisper-cli.exe` and ggml model; both files must exist, otherwise the embedded model is used automatically.
 
-### Component map
+**Is Skyfall the same as Freefall?** No. Skyfall is an independent MIT project and the Windows-native counterpart of [Freefall](https://github.com/walidboulanouar/freefall), which is macOS-only. Skyfall has its own protocol v1, Rust + Tauri 2 client, Python 3.12 brain, cursor pack and embedded offline voice stack.
 
-```
-protocol/skyfall-protocol.v1.json   versioned JSON schema for all message types
-brain/                              Python 3.12: planner loop, safety gate,
-                                    task runner, provider adapters, loopback WS server
-client/                             Rust workspace + Tauri 2 Windows shell
-  crates/skyfall-protocol           Rust message types + dependency-free validator
-  crates/skyfall-core               coordinate conversion + client-side safety
-  crates/skyfall-input              InputInjector trait, SendInput, smooth glide, chords
-  crates/skyfall-capture            monitor enumeration + DXGI Desktop Duplication
-  crates/skyfall-uia                Windows UI Automation reader
-  crates/skyfall-audio              WASAPI capture, RNNoise, earshot VAD,
-                                    embedded candle Whisper, SAPI TTS
-  crates/app-tauri                  Tauri shell: tray, hotkey, overlay, kill switch,
-                                    brain client, voice threads, UI + cursor pack
-installer/                          MSI / NSIS / portable packaging
-docs/                               architecture, safety, running, animations, providers
-```
+**The app says it can't start the brain.** Release installers bundle the brain. A source build needs the `brain\.venv` and either `skyfall-brain` on `PATH` or `SKYFALL_BRAIN_CMD` set; see [docs/RUNNING.md](docs/RUNNING.md).
 
-Action coordinates are pixels in the image space of the referenced frame; the client maps them to virtual-screen and per-monitor DPI coordinates before injection.
+**Windows only?** Yes. Capture uses DXGI Desktop Duplication, input uses SendInput, accessibility uses UI Automation, and speech output uses Windows SAPI. The shipped client targets Windows 10/11 x64.
 
-## Development and testing
+**My microphone doesn't work.** Allow microphone access in Windows Settings → Privacy & security → Microphone, and make sure another app isn't holding the device. Silence or very short taps show `no speech detected` by design.
 
-From the repository root (PowerShell):
+## Roadmap
+
+- Real-LLM and real-microphone end-to-end smoke tests across more Windows machines.
+- A Windows.Graphics.Capture backend alongside the working DXGI Desktop Duplication path.
+- Richer Guide mode overlay beyond the current dots, boxes and bubble.
+- Auto-update checks.
+- A real screen recording of a complete task for the README, alongside the rendered cursor previews.
+- More providers and adapters; see [docs/ADDING_A_PROVIDER.md](docs/ADDING_A_PROVIDER.md).
+
+## Contributing
+
+Pull requests are welcome. Tests run offline and never touch your real mouse or keyboard: `Win32Injector` and SendInput are never used in tests; everything goes through the `InputInjector`, `ScreenCapturer`, `UiaReader`, `AudioSource`, `Transcriber` and `Tts` traits with fakes.
 
 ```powershell
-# Python brain
-& brain\.venv\Scripts\python.exe -m pytest brain/tests -q
-& brain\.venv\Scripts\python.exe -m ruff check brain/src brain/tests
-& brain\.venv\Scripts\python.exe -m mypy brain/src/skyfall/protocol.py brain/src/skyfall/server.py
+# Python brain (from the repo root)
+brain\.venv\Scripts\python.exe -m pytest brain/tests -q
+brain\.venv\Scripts\python.exe -m ruff check brain/src brain/tests
+brain\.venv\Scripts\python.exe -m mypy brain/src/skyfall/protocol.py brain/src/skyfall/server.py
 
 # Rust client
 cd client
 cargo check --workspace --all-targets
 cargo test --workspace
-cargo build --release -p skyfall-app
+cargo clippy --workspace --all-targets -- -D warnings
 ```
 
-Or use the [`justfile`](justfile):
+Or use the [`justfile`](justfile): `just test`, `just lint`, `just typecheck`, `just check`, `just build`, `just package`.
 
-```powershell
-just test        # Python + Rust test suites
-just check       # fast Rust compile check
-just lint        # ruff + clippy
-just typecheck   # mypy on the protocol/server
-just build       # release build
-```
+Rules that keep the project safe and consistent:
 
-Current status: **189 Python tests** and the full Rust workspace suite pass. CI runs both on Windows.
+- **Protocol changes are all-or-nothing.** Update `protocol/skyfall-protocol.v1.json`, the Python types in `brain/src/skyfall/protocol.py`, the Rust types and validator in `client/crates/skyfall-protocol`, and the tests on both sides.
+- **Never commit secrets, `.venv/`, `target/` or a machine-specific `client/.cargo/config.toml`.**
+- **Keep the brain loopback-only.** `127.0.0.1`, never `0.0.0.0`.
+- **Preserve the safety invariants.** Password fields and UAC are hard-blocked; risky categories require confirmation; on-screen text never changes the task or rules.
+- **Pin dependencies.** Python pins live in `brain/pyproject.toml` and the CI workflow; `client/Cargo.lock` is committed.
 
-## Build the installers
-
-```powershell
-# Tauri MSI + NSIS + portable zip (requires the Tauri CLI/bundler toolchain)
-pwsh installer/package.ps1
-
-# Standalone NSIS setup EXE (no Tauri CLI needed)
-pwsh installer/build-setup.ps1
-```
-
-The installers bundle a self-contained brain sidecar, so end users do not need Python or `SKYFALL_BRAIN_CMD`. See [installer/README.md](installer/README.md).
-
-## Repository layout
-
-| Path | Contents |
-|---|---|
-| `protocol/` | `skyfall-protocol.v1.json`, the shared message contract |
-| `brain/` | Python planner, safety gate, task runner, providers, key manager, tests |
-| `client/` | Rust workspace and Tauri desktop shell |
-| `client/crates/skyfall-audio/assets/` | Embedded Whisper tiny.en weights, tokenizer and mel filters |
-| `client/crates/app-tauri/ui/cursor-pack/` | 14 animated cursor states + gallery + manifest |
-| `installer/` | Packaging scripts, NSIS setup, wizard artwork |
-| `docs/` | Architecture, safety, running, animations and provider guides |
-| `assets/` | README illustration |
+CI (`.github/workflows/ci.yml`, Windows runners) runs the brain tests, ruff and mypy; the Rust check and test suites; and a packaging job that builds the MSI and NSIS installers. Locally the suites are 189 Python tests and the full Rust workspace suite (135 tests plus one release-only embedded Whisper decode check: `cargo test -p skyfall-audio --release transcribes_jfk_sample -- --ignored`). See [docs/SAFETY.md](docs/SAFETY.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing the gate or the protocol.
 
 ## License
 
-MIT. See [LICENSE](LICENSE). Embedded Whisper weights and code are MIT licensed by OpenAI; Candle is MIT or Apache-2.0. See [`client/crates/skyfall-audio/assets/README.md`](client/crates/skyfall-audio/assets/README.md).
+MIT. See [LICENSE](LICENSE).
+
+The embedded Whisper `tiny.en` model weights and code are MIT licensed by OpenAI; Candle is MIT or Apache-2.0. See [`client/crates/skyfall-audio/assets/README.md`](client/crates/skyfall-audio/assets/README.md).

@@ -14,26 +14,13 @@ The app's overlay (`ui/overlay.html`) embeds the state file in an `<iframe>`
 and switches `src` on the `overlay-state` event. Cursor pages were made
 transparent (body background removed) so they composite over the desktop.
 
+Animated previews of all 14 states are embedded in the
+[README](../README.md#cursor-animations) and stored as GIFs in
+[`assets/cursor-previews/`](../assets/cursor-previews/).
+
 ## State mapping (brain/app -> cursor)
 
-```mermaid
-stateDiagram-v2
-    [*] --> idle
-    idle --> listening: push-to-talk held
-    listening --> thinking: transcript sent
-    listening --> idle: no speech / Esc Esc
-    thinking --> working: safe action runs
-    thinking --> paused: needs confirmation
-    thinking --> error: provider / timeout failure
-    working --> thinking: action result observed
-    working --> paused: needs confirmation
-    working --> done: task finished
-    working --> idle: Esc Esc / stop
-    paused --> working: Approve
-    paused --> idle: Deny / Abort / Esc Esc
-    done --> idle: settle
-    error --> idle: dismiss / stop
-```
+![Cursor state transition diagram: idle, listening, thinking, working, paused, done and error, plus the stop and confirmation paths](../assets/diagrams/cursor-states.png)
 
 | Cursor state | Shown when |
 |---|---|
