@@ -158,7 +158,7 @@ def test_ollama_is_loopback() -> None:
 
 
 def test_all_provider_names_resolve() -> None:
-    assert set(PROVIDER_NAMES) == {"gemini", "openai", "anthropic", "openrouter", "ollama", "lmstudio"}
+    assert set(PROVIDER_NAMES) == {"gemini", "openai", "anthropic", "openrouter", "groq", "ollama", "lmstudio"}
     for name in PROVIDER_NAMES:
         p = create_provider(name, "some-model")
         assert p.name == name

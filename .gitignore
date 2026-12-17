@@ -15,6 +15,7 @@ dist/
 build/
 *.msi
 *.zip
+client/crates/app-tauri/binaries/skyfall-brain-*.exe
 
 # IDE / OS
 .idea/

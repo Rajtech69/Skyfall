@@ -228,12 +228,13 @@
                 <option value="openai">OpenAI</option>
                 <option value="anthropic">Anthropic</option>
                 <option value="openrouter">OpenRouter</option>
+                <option value="groq">Groq</option>
                 <option value="ollama">Ollama · local</option>
                 <option value="lmstudio">LM Studio · local</option>
               </select>
             </label>
             <label class="field" for="model">Model
-              <input id="model" type="text" value="gemini-3.8-flash" placeholder="Use provider default" spellcheck="false" autocomplete="off" />
+              <select id="model" aria-label="Provider model"><option value="">Load models from provider</option></select>
             </label>
             <label class="field field-wide" for="api-key">API key
               <div class="key-input-row">
@@ -246,6 +247,7 @@
           <div class="settings-foot">
             <label class="mute-label"><input type="checkbox" id="mute-voice" /> Mute spoken replies</label>
             <span id="settings-note" role="status"></span>
+            <button class="quiet-button" id="refresh-models" type="button">Load models</button>
             <button class="save-button" id="save-settings" type="button">Save &amp; configure</button>
           </div>
           <p class="key-note">Leave the key blank to keep the saved key. Ollama and LM Studio can run local models without a key.</p>
@@ -265,6 +267,7 @@
       const el = (id) => document.getElementById(id);
       const task = el("task");
       let confirmId = null;
+      let modelLoadError = "";
 
       function setMode(mode) {
         for (const option of document.querySelectorAll(".mode-option")) {
@@ -359,7 +362,7 @@
         try {
           const settings = await invoke("get_settings");
           el("provider").value = settings.provider;
-          el("model").value = settings.model;
+          await refreshModels(settings.provider, settings.model, false);
           el("mute-voice").checked = settings.mute_voice;
           const currentMode = settings.mode === "guide" ? "guide" : "act";
           for (const option of document.querySelectorAll(".mode-option")) {
@@ -368,10 +371,41 @@
         } catch (error) { showCommandError(error); }
       }
       loadSettings();
-      el("provider").addEventListener("change", () => {
-        el("model").value = "";
-        el("model").placeholder = "Use the provider default";
+      async function refreshModels(provider, selected = "", announce = true) {
+        const select = el("model");
+        const button = el("refresh-models");
+        button.disabled = true;
+        if (announce) el("settings-note").textContent = "Loading provider models…";
+        try {
+          const models = await invoke("list_provider_models", { provider });
+          modelLoadError = "";
+          select.replaceChildren();
+          for (const name of models) {
+            const option = document.createElement("option");
+            option.value = name;
+            option.textContent = name;
+            select.append(option);
+          }
+          if (selected && !models.includes(selected)) {
+            const current = document.createElement("option");
+            current.value = selected;
+            current.textContent = `${selected} (saved)`;
+            select.prepend(current);
+          }
+          select.value = selected && (models.includes(selected) || !models.length) ? selected : (models[0] || "");
+          if (announce) el("settings-note").textContent = `${models.length} models loaded`;
+          return models;
+        } catch (error) {
+          modelLoadError = String(error);
+          select.replaceChildren(new Option("Save a key, then load models", ""));
+          if (announce) el("settings-note").textContent = String(error);
+          return [];
+        } finally { button.disabled = false; }
+      }
+      el("provider").addEventListener("change", async () => {
+        await refreshModels(el("provider").value);
       });
+      el("refresh-models").addEventListener("click", () => refreshModels(el("provider").value));
       el("toggle-key").addEventListener("click", () => {
         const input = el("api-key");
         const show = input.type === "password";
@@ -395,9 +429,13 @@
           if (apiKey) {
             await invoke("store_api_key", { provider, key: apiKey });
             el("api-key").value = "";
+            await refreshModels(provider, settings.model, false);
           }
+          settings.model = el("model").value.trim();
           await invoke("apply_settings", { settings });
-          el("settings-note").textContent = apiKey ? "Key saved · provider configured" : "Settings saved";
+          el("settings-note").textContent = apiKey
+            ? (modelLoadError ? `Key saved · ${modelLoadError}` : "Key saved · provider configured")
+            : "Settings saved";
           setTimeout(() => { el("settings-note").textContent = ""; }, 3600);
         } catch (error) {
           el("settings-note").textContent = String(error);

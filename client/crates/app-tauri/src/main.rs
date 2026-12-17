@@ -21,7 +21,10 @@ use voice::{MuteFlag, TtsHandle, VoiceCmd, VoiceHandle};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::os::windows::process::CommandExt;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_ESCAPE};
+
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 // ---------- commands (called from the UI) ----------
 
@@ -157,6 +160,11 @@ fn key_manager_python() -> Result<PathBuf, String> {
     Err("Could not find Python beside the Skyfall brain. Re-run install.ps1 to update its environment.".into())
 }
 
+fn bundled_brain() -> Option<PathBuf> {
+    let path = std::env::current_exe().ok()?.parent()?.join("skyfall-brain.exe");
+    path.is_file().then_some(path)
+}
+
 #[tauri::command]
 fn apply_settings(app: AppHandle, settings: AppSettings) -> Result<(), String> {
     let mode = if settings.mode == "guide" { Mode::Guide } else { Mode::Act };
@@ -183,7 +191,7 @@ fn apply_settings(app: AppHandle, settings: AppSettings) -> Result<(), String> {
 /// sent on stdin so it never appears in a process command line or a file.
 #[tauri::command]
 fn store_api_key(provider: String, key: String) -> Result<(), String> {
-    const PROVIDERS: &[&str] = &["gemini", "openai", "anthropic", "openrouter", "ollama", "lmstudio"];
+    const PROVIDERS: &[&str] = &["gemini", "openai", "anthropic", "openrouter", "groq", "ollama", "lmstudio"];
     let provider = provider.trim().to_ascii_lowercase();
     let key = key.trim();
     if !PROVIDERS.contains(&provider.as_str()) {
@@ -193,9 +201,15 @@ fn store_api_key(provider: String, key: String) -> Result<(), String> {
         return Err("Paste an API key before saving it.".into());
     }
 
-    let python = key_manager_python()?;
-    let mut child = Command::new(python)
-        .args(["-m", "skyfall.keys", "set-stdin", provider.as_str()])
+    let (program, args): (PathBuf, Vec<String>) = if let Some(brain) = bundled_brain() {
+        (brain, vec!["--set-key".into(), provider.clone()])
+    } else {
+        let python = key_manager_python()?;
+        (python, vec!["-m".into(), "skyfall.keys".into(), "set-stdin".into(), provider.clone()])
+    };
+    let mut child = Command::new(program)
+        .args(args)
+        .creation_flags(CREATE_NO_WINDOW)
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
@@ -211,6 +225,28 @@ fn store_api_key(provider: String, key: String) -> Result<(), String> {
     } else {
         Err("Windows Credential Manager could not save this key. Check that the brain package is up to date.".into())
     }
+}
+
+#[tauri::command]
+fn list_provider_models(provider: String) -> Result<Vec<String>, String> {
+    let provider = provider.trim().to_ascii_lowercase();
+    const PROVIDERS: &[&str] = &["gemini", "openai", "anthropic", "openrouter", "groq", "ollama", "lmstudio"];
+    if !PROVIDERS.contains(&provider.as_str()) {
+        return Err("Choose a supported provider first.".into());
+    }
+    let brain = bundled_brain().ok_or("The bundled Skyfall brain is missing. Reinstall Skyfall.")?;
+    let output = Command::new(brain)
+        .args(["--list-models", provider.as_str()])
+        .creation_flags(CREATE_NO_WINDOW)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .map_err(|_| "Could not start Skyfall's model catalog.".to_string())?;
+    if !output.status.success() {
+        let message = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        return Err(if message.is_empty() { "Could not load the provider's models.".into() } else { message });
+    }
+    serde_json::from_slice(&output.stdout).map_err(|_| "The provider returned an invalid model list.".into())
 }
 
 #[tauri::command]
@@ -303,7 +339,8 @@ fn main() {
             emergency_stop,
             get_settings,
             apply_settings,
-            store_api_key
+            store_api_key,
+            list_provider_models
         ])
         .setup(|app| {
             if let Some(settings) = load_saved_settings(app.handle()) {

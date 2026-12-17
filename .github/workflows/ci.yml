@@ -51,9 +51,11 @@ jobs:
           python-version: "3.12"
       - name: Install Tauri CLI
         run: cargo install tauri-cli --version "^2" --locked
+      - name: Build bundled brain
+        run: ./installer/build-brain.ps1 -Python (Get-Command python).Source
       - name: Build installers
         working-directory: client/crates/app-tauri
-        run: cargo tauri build
+        run: cargo tauri build --config tauri.bundle.conf.json
       - name: Upload installers
         uses: actions/upload-artifact@v4
         with:

@@ -9,10 +9,10 @@ from .gemini import DEFAULT_MODEL as GEMINI_DEFAULT
 from .gemini import GeminiProvider
 from .ollama import DEFAULT_MODEL as OLLAMA_DEFAULT
 from .ollama import OllamaProvider
-from .openai import LmStudioProvider, OpenAIProvider, OpenRouterProvider
+from .openai import GroqProvider, LmStudioProvider, OpenAIProvider, OpenRouterProvider
 
 #: Every provider name accepted by `create_provider` and the tray menu.
-PROVIDER_NAMES = ("gemini", "openai", "anthropic", "openrouter", "ollama", "lmstudio")
+PROVIDER_NAMES = ("gemini", "openai", "anthropic", "openrouter", "groq", "ollama", "lmstudio")
 
 
 def create_provider(name: str, model: str | None = None) -> Provider:
@@ -26,6 +26,8 @@ def create_provider(name: str, model: str | None = None) -> Provider:
             return AnthropicProvider(model=model or ANTHROPIC_DEFAULT)
         case "openrouter":
             return OpenRouterProvider(model=model)
+        case "groq":
+            return GroqProvider(model=model)
         case "ollama":
             return OllamaProvider(model=model or OLLAMA_DEFAULT)
         case "lmstudio":

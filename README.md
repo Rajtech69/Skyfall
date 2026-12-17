@@ -12,7 +12,7 @@ mouse / types for you. Everything runs locally on your Windows PC.
 protocol/skyfall-protocol.v1.json  # versioned JSON message schema (written first)
 brain/                             # Python 3.12: planner, safety gate, providers, WS server
 client/                            # Rust + Tauri 2: screen capture, input injection, overlay, tray, hotkeys
-installer/                         # MSI + portable zip (Phase 8)
+installer/                         # MSI + NSIS + portable zip with bundled brain
 docs/                              # README, ARCHITECTURE, SAFETY, ADDING_A_PROVIDER
 justfile                           # dev / test / lint / build / package
 ```
@@ -50,7 +50,7 @@ the live gallery. See [docs/CURSOR-ANIMATIONS.md](docs/CURSOR-ANIMATIONS.md).
   `skyfall-uia`, `skyfall-audio`, and `app-tauri` (Tauri 2 shell: tray,
   push-to-talk hotkey, click-through overlay, Esc-Esc kill switch, brain
   client).
-- **Providers**: Gemini, OpenAI, Anthropic, OpenRouter, Ollama, LM Studio
+- **Providers**: Gemini, OpenAI, Anthropic, OpenRouter, Groq, Ollama, LM Studio
   (local ones are loopback-only).
 - **Voice**: WASAPI microphone capture (shared mode, mix format decoded to
   PCM s16le / 16 kHz / mono via tested DSP), energy-based VAD, WAV packaging,

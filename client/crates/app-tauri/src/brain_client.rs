@@ -9,6 +9,7 @@
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
+use std::os::windows::process::CommandExt;
 
 use base64::Engine as _;
 use futures_util::{SinkExt, StreamExt};
@@ -50,6 +51,8 @@ fn cursor_state_for_stop(reason: StopReason) -> &'static str {
 use tauri::{AppHandle, Emitter, Manager};
 use tokio_tungstenite::tungstenite::Message;
 use uuid::Uuid;
+
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// Outbound message queue shared with the Tauri commands.
 pub struct BrainChannel {
@@ -94,7 +97,12 @@ struct ReadyInfo {
 
 /// Spawn the brain process and read its one-line stdout handshake.
 fn spawn_brain() -> Result<(Child, ReadyInfo), String> {
-    let cmd = std::env::var("SKYFALL_BRAIN_CMD").unwrap_or_else(|_| "skyfall-brain".to_string());
+    let cmd = match std::env::var("SKYFALL_BRAIN_CMD") {
+        Ok(command) => command,
+        Err(_) => packaged_brain_path()
+            .map(|path| format!("\"{}\"", path.display()))
+            .unwrap_or_else(|| "skyfall-brain".to_string()),
+    };
     let trimmed = cmd.trim();
     let (program, arguments) = if let Some(quoted) = trimmed.strip_prefix('"') {
         let (program, rest) = quoted.split_once('"').ok_or("unterminated quoted SKYFALL_BRAIN_CMD")?;
@@ -106,6 +114,7 @@ fn spawn_brain() -> Result<(Child, ReadyInfo), String> {
     };
     let mut child = Command::new(program)
         .args(arguments)
+        .creation_flags(CREATE_NO_WINDOW)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
@@ -124,6 +133,11 @@ fn spawn_brain() -> Result<(Child, ReadyInfo), String> {
     let port = v["port"].as_u64().ok_or("ready line missing port")? as u16;
     let token = v["token"].as_str().ok_or("ready line missing token")?.to_string();
     Ok((child, ReadyInfo { port, token }))
+}
+
+fn packaged_brain_path() -> Option<std::path::PathBuf> {
+    let path = std::env::current_exe().ok()?.parent()?.join("skyfall-brain.exe");
+    path.is_file().then_some(path)
 }
 
 fn client_hello(token: &str, displays: &[DisplayInfo], mode: Mode) -> Envelope {

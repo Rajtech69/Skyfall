@@ -31,7 +31,7 @@ server.py     loopback WS server, token auth, schema validation, dispatch
 planner.py    BrainSession: wire messages <-> TaskRunner events
 tasks.py      TaskRunner: ONE action at a time, limits, timeouts, confirm flow
 safety.py     SafetyGate: safe | needs_confirmation | blocked, rule ids
-providers/    gemini, openai-compatible (OpenAI/OpenRouter/LM Studio),
+providers/    gemini, openai-compatible (OpenAI/OpenRouter/Groq/LM Studio),
               anthropic, ollama; factory by name
 credentials.py Windows Credential Manager (keyring) with env fallback
 ```

@@ -16,6 +16,7 @@ from .transport import post_json
 
 OPENAI_BASE = "https://api.openai.com/v1"
 OPENROUTER_BASE = "https://openrouter.ai/api/v1"
+GROQ_BASE = "https://api.groq.com/openai/v1"
 LMSTUDIO_BASE = "http://127.0.0.1:1234/v1"  # loopback only: local server
 
 
@@ -108,6 +109,13 @@ class OpenRouterProvider(OpenAICompatibleProvider):
     base_url = OPENROUTER_BASE
     key_name = "openrouter"
     default_model = "google/gemini-2.5-flash"
+
+
+class GroqProvider(OpenAICompatibleProvider):
+    name = "groq"
+    base_url = GROQ_BASE
+    key_name = "groq"
+    default_model = "llama-3.3-70b-versatile"
 
 
 class LmStudioProvider(OpenAICompatibleProvider):

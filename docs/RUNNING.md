@@ -10,16 +10,19 @@ your machine.
 | Windows 10/11 | target OS | — |
 | Visual Studio Build Tools (C++ workload) | MSVC linker for Rust | `where link` finds it after install |
 | Rust stable (MSVC) | `rustup default stable-x86_64-pc-windows-msvc` | `cargo --version` |
-| Python 3.12 | brain runtime | `python --version` |
+| Python 3.12 | building the brain bundle | `python --version` |
 | WebView2 runtime | Tauri webview (preinstalled on Win11) | — |
 | whisper.cpp + `ggml-small.en.bin` | optional: offline voice input | see below |
 
 ## 1. Install the brain
 
+The release MSI/EXE bundles the brain and does not need a separate Python
+installation. For a source checkout or development run:
+
 ```
 cd brain
 python -m venv .venv
-.venv\Scripts\pip install -e .
+.venv\Scripts\python.exe -m pip install -e .
 ```
 
 ## 2. Store your API key (never in a file)
@@ -46,9 +49,9 @@ The shell spawns the brain (default command `skyfall-brain`, or set
 ## 4. Use it
 
 - Type a task in the window (voice input later) and press Send.
-- The **Settings** panel in the window: switch provider/model, mute spoken
-  replies, Guide/Act mode. API keys never go through the UI: they stay in
-  Windows Credential Manager via `python -m skyfall.keys`.
+- The **Settings** panel in the window: choose a provider, paste and save its
+  key, load the models available to that key, and select a model. Keys stay in
+  Windows Credential Manager.
 - Tray icon: switch Guide/Act, mute spoken replies, quit.
 - `Ctrl+Alt+Space` = push-to-talk. `Esc` twice = emergency stop.
 
@@ -68,7 +71,7 @@ The shell spawns the brain (default command `skyfall-brain`, or set
 | `Python was not found` | no system Python on PATH; use the full path `.venv\Scripts\python.exe` |
 | `icu_... build script ... blocked by Application Control policy` | this machine's App Control policy blocks some freshly built executables. Build the app on GitHub Actions (the `package` CI job uploads the MSI) or another PC, then install the MSI here |
 | `error: linker link.exe not found` | install VS Build Tools with the C++ workload, reopen the shell |
-| Brain not starting from the app | set `SKYFALL_BRAIN_CMD` to the full command that works in a terminal |
+| Brain not starting from the app | reinstall a release that bundles the brain; for a source build, set `SKYFALL_BRAIN_CMD` to a command that works in a terminal |
 | `no Gemini API key` error in the app | run step 2, or set `GEMINI_API_KEY` for the session |
 | Overlay invisible | it is click-through by design; it appears when an action arrives |
 | Mic not found | Windows Settings → Privacy → Microphone, allow desktop apps |

@@ -11,6 +11,7 @@ exactly **one** `Decision` -- one action at a time, never a batch.
 | `gemini` | `gemini.py` | Google AI Studio REST | `GEMINI_API_KEY` / Credential Manager |
 | `openai` | `openai.py` | `api.openai.com` chat completions | `OPENAI_API_KEY` |
 | `openrouter` | `openai.py` | `openrouter.ai` chat completions | `OPENROUTER_API_KEY` |
+| `groq` | `openai.py` | `api.groq.com` chat completions | `GROQ_API_KEY` |
 | `anthropic` | `anthropic.py` | Messages API | `ANTHROPIC_API_KEY` |
 | `ollama` | `ollama.py` | `127.0.0.1:11434` (local) | none |
 | `lmstudio` | `openai.py` | `127.0.0.1:1234` (local) | none |

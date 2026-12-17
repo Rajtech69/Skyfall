@@ -11,25 +11,25 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
 try {
-    # 1. Windows shell + brain (MSI + NSIS installers, from tauri.conf.json)
-    cargo tauri build --manifest-path client/Cargo.toml -p skyfall-app
+    # 1. Build the no-Python-required brain executable and bundle both parts.
+    & (Join-Path $PSScriptRoot "build-brain.ps1")
+    if ($LASTEXITCODE -ne 0) { throw "Could not build the Skyfall brain sidecar." }
+    cargo tauri build --manifest-path client/Cargo.toml -p skyfall-app --config client/crates/app-tauri/tauri.bundle.conf.json
+    if ($LASTEXITCODE -ne 0) { throw "Tauri could not build the installers." }
 
-    # 2. Portable zip: shell exe + brain wheel + docs
+    # 2. Portable zip: shell + brain sidecar + docs
     $portable = Join-Path $root "release/Skyfall-Portable"
     New-Item -ItemType Directory -Force -Path $portable | Out-Null
 
     $exe = Join-Path $root "client/target/release/skyfall-app.exe"
     if (-not (Test-Path $exe)) { throw "missing $exe" }
     Copy-Item $exe $portable
+    Copy-Item (Join-Path $root "client/crates/app-tauri/binaries/skyfall-brain-*.exe") $portable
 
     Copy-Item (Join-Path $root "README.md") $portable
     Copy-Item (Join-Path $root "LICENSE") $portable
     New-Item -ItemType Directory -Force -Path (Join-Path $portable "docs") | Out-Null
     Copy-Item (Join-Path $root "docs/*.md") (Join-Path $portable "docs")
-
-    # Brain wheel (the shell launches `skyfall-brain`, installed from this wheel)
-    Push-Location (Join-Path $root "brain")
-    try { & "python" -m build --wheel --outdir $portable } finally { Pop-Location }
 
     $zip = Join-Path $root "release/Skyfall-Portable.zip"
     if (Test-Path $zip) { Remove-Item $zip }

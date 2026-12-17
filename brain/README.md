@@ -15,7 +15,7 @@ Configuration (environment):
 
 | Variable | Meaning |
 |---|---|
-| `SKYFALL_PROVIDER` | `gemini` (default), `openai`, `anthropic`, `openrouter`, `ollama`, `lmstudio` |
+| `SKYFALL_PROVIDER` | `gemini` (default), `openai`, `anthropic`, `openrouter`, `groq`, `ollama`, `lmstudio` |
 | `SKYFALL_MODEL` | model name for the provider |
 | `SKYFALL_MAX_STEPS` | steps per task (default 50) |
 | `SKYFALL_STEP_TIMEOUT_MS` / `SKYFALL_TASK_TIMEOUT_MS` | timeouts |

@@ -18,7 +18,7 @@ import sys
 
 from .credentials import SERVICE, delete_api_key, get_api_key, store_api_key
 
-PROVIDERS = ("gemini", "openai", "anthropic", "openrouter", "ollama", "lmstudio")
+PROVIDERS = ("gemini", "openai", "anthropic", "openrouter", "groq", "ollama", "lmstudio")
 
 
 def _mask(key: str) -> str:
