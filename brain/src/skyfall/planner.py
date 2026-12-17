@@ -136,7 +136,10 @@ class BrainSession:
             notes.append("voice muted" if self.muted else "voice on")
         if "provider" in settings or "model" in settings:
             name = settings.get("provider") or self.provider_name
-            model = settings.get("model") or self.model
+            requested_model = settings.get("model")
+            model = requested_model.strip() or None if isinstance(requested_model, str) else None
+            if "model" not in settings and name == self.provider_name:
+                model = self.model
             if self.provider_factory is None:
                 notes.append("provider change ignored (no factory)")
             else:
@@ -145,8 +148,8 @@ class BrainSession:
                 except ValueError as exc:
                     return [("error", {"code": "unsupported", "message": str(exc), "retryable": False})]
                 self.provider_name = name
-                self.model = model
-                notes.append(f"provider {name}/{model}")
+                self.model = getattr(self.provider, "model", None) or model or self.model
+                notes.append(f"provider {name}/{self.model}")
         summary = "settings updated: " + ", ".join(notes) if notes else "settings updated"
         return [("status", {"state": "idle", "detail": summary})]
 

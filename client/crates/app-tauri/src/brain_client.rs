@@ -95,10 +95,17 @@ struct ReadyInfo {
 /// Spawn the brain process and read its one-line stdout handshake.
 fn spawn_brain() -> Result<(Child, ReadyInfo), String> {
     let cmd = std::env::var("SKYFALL_BRAIN_CMD").unwrap_or_else(|_| "skyfall-brain".to_string());
-    let mut parts = cmd.split_whitespace();
-    let program = parts.next().ok_or("empty SKYFALL_BRAIN_CMD")?;
+    let trimmed = cmd.trim();
+    let (program, arguments) = if let Some(quoted) = trimmed.strip_prefix('"') {
+        let (program, rest) = quoted.split_once('"').ok_or("unterminated quoted SKYFALL_BRAIN_CMD")?;
+        (program, rest.split_whitespace().collect::<Vec<_>>())
+    } else {
+        let mut parts = trimmed.split_whitespace();
+        let program = parts.next().ok_or("empty SKYFALL_BRAIN_CMD")?;
+        (program, parts.collect::<Vec<_>>())
+    };
     let mut child = Command::new(program)
-        .args(parts)
+        .args(arguments)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
@@ -281,36 +288,59 @@ fn emit_overlay(app: &AppHandle, action: &skyfall_protocol::Action, explanation:
             | skyfall_protocol::Action::Click { x, y, .. }
             | skyfall_protocol::Action::Scroll { x, y, .. } => {
                 if let Some(p) = to_screen(*x, *y) {
-                    payload["x"] = serde_json::json!(p.x);
-                    payload["y"] = serde_json::json!(p.y);
+                    if let Some((x, y)) = overlay_point(app, p) {
+                        payload["x"] = serde_json::json!(x);
+                        payload["y"] = serde_json::json!(y);
+                    }
                 }
             }
             skyfall_protocol::Action::TypeText { pos: Some(p), .. } => {
                 if let Some(s) = to_screen(p.x, p.y) {
-                    payload["x"] = serde_json::json!(s.x);
-                    payload["y"] = serde_json::json!(s.y);
+                    if let Some((x, y)) = overlay_point(app, s) {
+                        payload["x"] = serde_json::json!(x);
+                        payload["y"] = serde_json::json!(y);
+                    }
                 }
             }
             skyfall_protocol::Action::Drag { from, .. } => {
                 if let Some(s) = to_screen(from.x, from.y) {
-                    payload["x"] = serde_json::json!(s.x);
-                    payload["y"] = serde_json::json!(s.y);
+                    if let Some((x, y)) = overlay_point(app, s) {
+                        payload["x"] = serde_json::json!(x);
+                        payload["y"] = serde_json::json!(y);
+                    }
                 }
             }
             skyfall_protocol::Action::Highlight { rect } => {
                 if let (Some(tl), Some(br)) =
                     (to_screen(rect.x, rect.y), to_screen(rect.x + rect.w - 1, rect.y + rect.h - 1))
                 {
-                    payload["boxes"] = serde_json::json!([{
-                        "x": tl.x, "y": tl.y,
-                        "w": br.x - tl.x + 1, "h": br.y - tl.y + 1
-                    }]);
+                    if let (Some((left, top)), Some((right, bottom))) =
+                        (overlay_point(app, tl), overlay_point(app, br))
+                    {
+                        payload["boxes"] = serde_json::json!([{
+                            "x": left, "y": top,
+                            "w": right - left + 1.0, "h": bottom - top + 1.0
+                        }]);
+                    }
                 }
             }
             _ => {}
         }
     }
     let _ = app.emit("overlay-update", payload);
+}
+
+/// Convert physical virtual-desktop coordinates into this full-screen
+/// overlay's WebView CSS pixels. This accounts for both the monitor origin
+/// and the window's DPI scale factor.
+fn overlay_point(app: &AppHandle, point: VirtualPoint) -> Option<(f64, f64)> {
+    let window = app.get_webview_window("overlay")?;
+    let origin = window.outer_position().ok()?;
+    let scale = window.scale_factor().ok().filter(|scale| *scale > 0.0).unwrap_or(1.0);
+    Some((
+        f64::from(point.x - origin.x) / scale,
+        f64::from(point.y - origin.y) / scale,
+    ))
 }
 
 async fn send_ws(
@@ -346,6 +376,28 @@ async fn run_inner(app: &AppHandle) -> Result<(), String> {
     let mode = *state.mode.lock().expect("poisoned");
     let hello = client_hello(&ready.token, &displays, mode);
     send_ws(&mut sink, &hello).await?;
+
+    // Reapply the user's saved provider and preferences to each new brain
+    // process. API keys are loaded separately from Windows Credential Manager.
+    let settings = app
+        .state::<crate::SettingsState>()
+        .0
+        .lock()
+        .map_err(|_| "settings lock poisoned")?
+        .clone()
+        .unwrap_or_default();
+    let settings_env = Envelope::new(
+        MsgType::Status,
+        Payload::Status(StatusPayload::Set(StatusSetPayload {
+            set: SettingsSet {
+                mode: Some(mode),
+                mute_voice: Some(settings.mute_voice),
+                provider: Some(settings.provider),
+                model: Some(settings.model.trim().to_string()),
+            },
+        })),
+    );
+    send_ws(&mut sink, &settings_env).await?;
 
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<Envelope>();
     *channel.tx.lock().expect("poisoned") = Some(tx);

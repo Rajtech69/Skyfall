@@ -3,6 +3,7 @@
 Usage (never echoes the key back)::
 
     python -m skyfall.keys set gemini       # prompts, hidden input
+    python -m skyfall.keys set-stdin gemini  # reads one key line from stdin
     python -m skyfall.keys get gemini       # prints only a masked hint
     python -m skyfall.keys delete gemini
     python -m skyfall.keys list             # which providers have a key
@@ -28,7 +29,7 @@ def _mask(key: str) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
-    if not args or args[0] not in {"set", "get", "delete", "list"}:
+    if not args or args[0] not in {"set", "set-stdin", "get", "delete", "list"}:
         print(__doc__)
         return 2
     cmd = args[0]
@@ -44,8 +45,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     assert provider is not None
-    if cmd == "set":
-        key = getpass.getpass(f"{provider} API key (input hidden): ").strip()
+    if cmd in {"set", "set-stdin"}:
+        key = (
+            getpass.getpass(f"{provider} API key (input hidden): ").strip()
+            if cmd == "set"
+            else sys.stdin.readline().strip()
+        )
         if not key:
             print("empty key; nothing stored")
             return 1

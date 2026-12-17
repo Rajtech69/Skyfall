@@ -6,7 +6,7 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{
     GetSystemMetrics, GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE,
     HWND_TOPMOST, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
-    SWP_NOACTIVATE, SWP_SHOWWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_SHOWWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
     WS_EX_TRANSPARENT,
 };
 
@@ -24,6 +24,10 @@ pub fn create(app: &tauri::App) -> tauri::Result<WebviewWindow> {
         .shadow(false)
         .visible(false)
         .build()?;
+    // Keep the overlay visible without taking the user's mouse or touchpad
+    // input. Tauri's native ignore flag complements the Win32 transparent
+    // layered-window styles below.
+    window.set_ignore_cursor_events(true)?;
     apply_win32_styles(&window);
     position_over_virtual_screen(&window);
     window.show()?;
@@ -64,7 +68,7 @@ pub fn position_over_virtual_screen(window: &WebviewWindow) {
             y,
             w,
             h,
-            SWP_NOACTIVATE | SWP_SHOWWINDOW,
+            SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED,
         );
     }
 }

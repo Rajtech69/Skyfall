@@ -18,6 +18,9 @@ use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use voice::{MuteFlag, TtsHandle, VoiceCmd, VoiceHandle};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_ESCAPE};
 
 // ---------- commands (called from the UI) ----------
@@ -99,11 +102,68 @@ fn get_settings(app: AppHandle) -> AppSettings {
         .unwrap_or_default()
 }
 
+fn saved_settings_path(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+    app.path()
+        .app_config_dir()
+        .map(|directory| directory.join("settings.json"))
+        .map_err(|error| format!("could not locate Skyfall settings folder: {error}"))
+}
+
+fn load_saved_settings(app: &AppHandle) -> Option<AppSettings> {
+    let path = saved_settings_path(app).ok()?;
+    let bytes = std::fs::read(path).ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
+fn persist_settings(app: &AppHandle, settings: &AppSettings) -> Result<(), String> {
+    let path = saved_settings_path(app)?;
+    let directory = path.parent().ok_or("invalid Skyfall settings path")?;
+    std::fs::create_dir_all(directory).map_err(|error| format!("could not create settings folder: {error}"))?;
+    let json = serde_json::to_vec_pretty(settings).map_err(|error| format!("could not encode settings: {error}"))?;
+    std::fs::write(path, json).map_err(|error| format!("could not save settings: {error}"))
+}
+
+fn key_manager_python() -> Result<PathBuf, String> {
+    let raw = std::env::var("SKYFALL_BRAIN_CMD").unwrap_or_else(|_| "skyfall-brain".into());
+    let trimmed = raw.trim();
+    let program = if let Some(quoted) = trimmed.strip_prefix('"') {
+        quoted.split_once('"').map(|(path, _)| path).unwrap_or(quoted)
+    } else {
+        trimmed.split_whitespace().next().unwrap_or("skyfall-brain")
+    };
+    let resolved = if Path::new(program).is_file() {
+        PathBuf::from(program)
+    } else {
+        let output = Command::new("where.exe")
+            .arg(program)
+            .output()
+            .map_err(|_| "Could not find the Skyfall brain command.".to_string())?;
+        if !output.status.success() {
+            return Err("Could not find the Skyfall brain command. Set SKYFALL_BRAIN_CMD and restart Skyfall.".into());
+        }
+        String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .next()
+            .map(PathBuf::from)
+            .ok_or("Could not resolve the Skyfall brain command")?
+    };
+    if resolved.file_name().is_some_and(|name| name.to_string_lossy().eq_ignore_ascii_case("python.exe")) {
+        return Ok(resolved);
+    }
+    let adjacent_python = resolved.parent().ok_or("Invalid brain command path")?.join("python.exe");
+    if adjacent_python.is_file() {
+        return Ok(adjacent_python);
+    }
+    Err("Could not find Python beside the Skyfall brain. Re-run install.ps1 to update its environment.".into())
+}
+
 #[tauri::command]
 fn apply_settings(app: AppHandle, settings: AppSettings) -> Result<(), String> {
     let mode = if settings.mode == "guide" { Mode::Guide } else { Mode::Act };
     *app.state::<ClientState>().mode.lock().map_err(|_| "poisoned")? = mode;
     app.state::<MuteFlag>().set(settings.mute_voice);
+    persist_settings(&app, &settings)?;
+    *app.state::<SettingsState>().0.lock().map_err(|_| "poisoned")? = Some(settings.clone());
     let env = Envelope::new(
         MsgType::Status,
         Payload::Status(StatusPayload::Set(StatusSetPayload {
@@ -111,13 +171,46 @@ fn apply_settings(app: AppHandle, settings: AppSettings) -> Result<(), String> {
                 mode: Some(mode),
                 mute_voice: Some(settings.mute_voice),
                 provider: Some(settings.provider.clone()),
-                model: Some(settings.model.clone()),
+                model: Some(settings.model.trim().to_string()),
             },
         })),
     );
     app.state::<BrainChannel>().send(env)?;
-    *app.state::<SettingsState>().0.lock().map_err(|_| "poisoned")? = Some(settings);
     Ok(())
+}
+
+/// Save a provider key through the brain's Python keyring helper. The key is
+/// sent on stdin so it never appears in a process command line or a file.
+#[tauri::command]
+fn store_api_key(provider: String, key: String) -> Result<(), String> {
+    const PROVIDERS: &[&str] = &["gemini", "openai", "anthropic", "openrouter", "ollama", "lmstudio"];
+    let provider = provider.trim().to_ascii_lowercase();
+    let key = key.trim();
+    if !PROVIDERS.contains(&provider.as_str()) {
+        return Err("Choose a supported provider first.".into());
+    }
+    if key.is_empty() {
+        return Err("Paste an API key before saving it.".into());
+    }
+
+    let python = key_manager_python()?;
+    let mut child = Command::new(python)
+        .args(["-m", "skyfall.keys", "set-stdin", provider.as_str()])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|_| "Skyfall's key manager is missing. Update the brain package and restart Skyfall.".to_string())?;
+    let mut stdin = child.stdin.take().ok_or("could not open key manager input")?;
+    stdin.write_all(key.as_bytes()).map_err(|_| "could not send the key to Windows Credential Manager".to_string())?;
+    drop(stdin);
+
+    let output = child.wait_with_output().map_err(|_| "could not finish saving the API key".to_string())?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err("Windows Credential Manager could not save this key. Check that the brain package is up to date.".into())
+    }
 }
 
 #[tauri::command]
@@ -209,9 +302,17 @@ fn main() {
             confirm_action,
             emergency_stop,
             get_settings,
-            apply_settings
+            apply_settings,
+            store_api_key
         ])
         .setup(|app| {
+            if let Some(settings) = load_saved_settings(app.handle()) {
+                *app.state::<SettingsState>().0.lock().map_err(|_| "poisoned")? = Some(settings.clone());
+                *app.state::<ClientState>().mode.lock().map_err(|_| "poisoned")? =
+                    if settings.mode == "guide" { Mode::Guide } else { Mode::Act };
+                app.state::<MuteFlag>().set(settings.mute_voice);
+            }
+
             let _overlay = overlay::create(app)?;
 
             // ---- tray ----

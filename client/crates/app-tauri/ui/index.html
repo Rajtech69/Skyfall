@@ -29,10 +29,11 @@
       }
       * { box-sizing: border-box; }
       body {
-        min-width: 560px;
+        min-width: 520px;
         min-height: 100vh;
         margin: 0;
-        padding: 25px clamp(22px, 5vw, 48px) 20px;
+        padding: 18px clamp(18px, 3.5vw, 30px) 15px;
+        overflow-x: hidden;
         color: var(--text);
         background:
           radial-gradient(ellipse at 12% 0%, rgba(47, 120, 180, .14), transparent 42%),
@@ -42,7 +43,7 @@
       button, input, textarea, select { font: inherit; }
       button { color: inherit; }
       .shell { width: min(100%, 880px); margin: 0 auto; }
-      .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 34px; }
+      .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; }
       .brand { display: inline-flex; align-items: center; gap: 11px; }
       .brand-mark {
         display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid rgba(130, 191, 239, .24); border-radius: 13px;
@@ -58,7 +59,7 @@
       .connection[data-state="error"] .connection-dot { color: var(--coral); background: var(--coral); }
       .eyebrow { margin: 0 0 10px; color: var(--cyan); font-size: 10px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
       h1 { max-width: 610px; margin: 0; font-size: clamp(27px, 4vw, 38px); line-height: 1.14; letter-spacing: -.055em; font-weight: 640; }
-      .intro { max-width: 570px; margin: 12px 0 25px; color: var(--muted); font-size: 13px; line-height: 1.65; }
+      .intro { max-width: 570px; margin: 9px 0 18px; color: var(--muted); font-size: 12px; line-height: 1.55; }
       .composer {
         padding: 15px; border: 1px solid rgba(143, 174, 215, .2); border-radius: 20px;
         background: linear-gradient(150deg, rgba(21, 35, 55, .94), rgba(13, 22, 36, .94));
@@ -122,11 +123,16 @@
       .settings-symbol { display: grid; place-items: center; width: 27px; height: 27px; color: var(--violet); border-radius: 9px; background: rgba(154,140,255,.1); }
       .settings-symbol svg { width: 14px; height: 14px; }
       .settings-content { padding: 2px 15px 15px; border-top: 1px solid var(--line); }
-      .settings-copy { margin: 12px 0 14px; color: var(--muted); font-size: 10px; line-height: 1.5; }
-      .settings-grid { display: grid; grid-template-columns: 1fr 1.3fr; gap: 12px; }
+      .settings-copy { margin: 10px 0 12px; color: var(--muted); font-size: 10px; line-height: 1.5; }
+      .settings-grid { display: grid; grid-template-columns: 1fr 1.3fr; gap: 10px; }
       .field { display: flex; flex-direction: column; gap: 6px; color: #aebfd4; font-size: 10px; font-weight: 600; }
       .field input, .field select { width: 100%; min-height: 36px; padding: 0 10px; color: var(--text); border: 1px solid var(--line-strong); border-radius: 9px; outline: none; background: #0a121f; font-size: 11px; }
       .field input:focus, .field select:focus { border-color: rgba(92, 200, 255, .48); box-shadow: 0 0 0 2px rgba(92,200,255,.08); }
+      .field-wide { grid-column: 1 / -1; }
+      .key-input-row { display: flex; gap: 7px; }
+      .key-input-row input { min-width: 0; flex: 1; }
+      .key-visibility { min-width: 58px; padding: 0 9px; color: #aabbd0; border: 1px solid var(--line-strong); border-radius: 9px; background: rgba(255,255,255,.035); cursor: pointer; font-size: 10px; }
+      .key-help { margin: 0; color: var(--dim); font-size: 9px; font-weight: 400; }
       .settings-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-top: 13px; }
       .mute-label { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 10px; }
       .mute-label input { accent-color: var(--cyan); }
@@ -140,8 +146,8 @@
       .footer-hotkey { display: inline-flex; align-items: center; gap: 5px; }
       :focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
       @media (max-width: 650px) {
-        body { min-width: 0; padding: 20px 17px; }
-        .topbar { margin-bottom: 27px; }
+        body { min-width: 0; padding: 16px 15px; }
+        .topbar { margin-bottom: 20px; }
         .intro { margin-bottom: 19px; }
         .settings-grid { grid-template-columns: 1fr; }
         .status-card { grid-template-columns: 42px 1fr; }
@@ -214,7 +220,7 @@
       <details class="settings" id="settings-panel">
         <summary><span class="settings-summary"><span class="settings-symbol" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><path d="M10 7.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6Z" stroke="currentColor" stroke-width="1.4"/><path d="m16.3 11.6 1.1.8-1.2 2.1-1.3-.5a6.7 6.7 0 0 1-1.5.9l-.2 1.4h-2.4l-.2-1.4a6.7 6.7 0 0 1-1.5-.9l-1.3.5-1.2-2.1 1.1-.8a6.1 6.1 0 0 1 0-1.8l-1.1-.8 1.2-2.1 1.3.5a6.7 6.7 0 0 1 1.5-.9l.2-1.4h2.4l.2 1.4a6.7 6.7 0 0 1 1.5.9l1.3-.5 1.2 2.1-1.1.8a6.1 6.1 0 0 1 0 1.8Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></span>Provider & preferences</span></summary>
         <div class="settings-content">
-          <p class="settings-copy">Choose the model that powers Skyfall. Your API key stays in Windows Credential Manager.</p>
+          <p class="settings-copy">Choose a provider and paste its key. Skyfall saves keys to Windows Credential Manager on this PC.</p>
           <div class="settings-grid">
             <label class="field" for="provider">Provider
               <select id="provider">
@@ -227,15 +233,22 @@
               </select>
             </label>
             <label class="field" for="model">Model
-              <input id="model" type="text" value="gemini-3.8-flash" spellcheck="false" autocomplete="off" />
+              <input id="model" type="text" value="gemini-3.8-flash" placeholder="Use provider default" spellcheck="false" autocomplete="off" />
+            </label>
+            <label class="field field-wide" for="api-key">API key
+              <div class="key-input-row">
+                <input id="api-key" type="password" placeholder="Paste your provider API key" autocomplete="new-password" spellcheck="false" />
+                <button class="key-visibility" id="toggle-key" type="button" aria-label="Show API key">Show</button>
+              </div>
+              <span class="key-help">Your key is stored locally in Windows Credential Manager and is never shown again.</span>
             </label>
           </div>
           <div class="settings-foot">
             <label class="mute-label"><input type="checkbox" id="mute-voice" /> Mute spoken replies</label>
             <span id="settings-note" role="status"></span>
-            <button class="save-button" id="save-settings" type="button">Save preferences</button>
+            <button class="save-button" id="save-settings" type="button">Save &amp; configure</button>
           </div>
-          <p class="key-note">Set or manage keys with <code>python -m skyfall.keys set &lt;provider&gt;</code>. OpenRouter, Ollama, and LM Studio let you use models from other providers too.</p>
+          <p class="key-note">Leave the key blank to keep the saved key. Ollama and LM Studio can run local models without a key.</p>
         </div>
       </details>
 
@@ -355,19 +368,42 @@
         } catch (error) { showCommandError(error); }
       }
       loadSettings();
+      el("provider").addEventListener("change", () => {
+        el("model").value = "";
+        el("model").placeholder = "Use the provider default";
+      });
+      el("toggle-key").addEventListener("click", () => {
+        const input = el("api-key");
+        const show = input.type === "password";
+        input.type = show ? "text" : "password";
+        el("toggle-key").textContent = show ? "Hide" : "Show";
+        el("toggle-key").setAttribute("aria-label", show ? "Hide API key" : "Show API key");
+      });
       el("save-settings").addEventListener("click", async () => {
+        const button = el("save-settings");
+        const provider = el("provider").value;
+        const apiKey = el("api-key").value.trim();
         const settings = {
           mode: document.querySelector('.mode-option[aria-pressed="true"]').dataset.mode,
-          provider: el("provider").value,
-          model: el("model").value.trim() || "default",
+          provider,
+          model: el("model").value.trim(),
           mute_voice: el("mute-voice").checked,
         };
-        el("settings-note").textContent = "Saving…";
+        button.disabled = true;
+        el("settings-note").textContent = apiKey ? "Saving key securely…" : "Applying settings…";
         try {
+          if (apiKey) {
+            await invoke("store_api_key", { provider, key: apiKey });
+            el("api-key").value = "";
+          }
           await invoke("apply_settings", { settings });
-          el("settings-note").textContent = "Saved";
-          setTimeout(() => { el("settings-note").textContent = ""; }, 2400);
-        } catch (error) { el("settings-note").textContent = String(error); }
+          el("settings-note").textContent = apiKey ? "Key saved · provider configured" : "Settings saved";
+          setTimeout(() => { el("settings-note").textContent = ""; }, 3600);
+        } catch (error) {
+          el("settings-note").textContent = String(error);
+        } finally {
+          button.disabled = false;
+        }
       });
 
       listen("status", (event) => setStatus(event.payload));
