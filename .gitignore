@@ -30,3 +30,6 @@ secrets*
 
 # Sandbox-local cargo config (machine-specific linker path)
 client/.cargo/config.toml
+
+# Downloaded CI artifacts
+release/
