@@ -148,7 +148,7 @@ class BrainSession:
                 except ValueError as exc:
                     return [("error", {"code": "unsupported", "message": str(exc), "retryable": False})]
                 self.provider_name = name
-                self.model = getattr(self.provider, "model", None) or model or self.model
+                self.model = model or getattr(self.provider, "model", None) or self.model
                 notes.append(f"provider {name}/{self.model}")
         summary = "settings updated: " + ", ".join(notes) if notes else "settings updated"
         return [("status", {"state": "idle", "detail": summary})]
