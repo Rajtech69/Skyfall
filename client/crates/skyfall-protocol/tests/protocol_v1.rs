@@ -91,7 +91,7 @@ fn hello_brain_roundtrips() {
             brain: AppInfo { name: "skyfall-brain".into(), version: "0.1.0".into() },
             session_id: Uuid::new_v4(),
             limits: Limits { max_steps: 50, step_timeout_ms: 30_000, task_timeout_ms: 600_000, unchanged_frames_limit: 3 },
-            provider: ProviderInfo { name: "gemini".into(), model: "gemini-2.5-flash".into(), vision: true },
+            provider: ProviderInfo { name: "gemini".into(), model: "gemini-3.8-flash".into(), vision: true },
         })),
     );
     check(&env);

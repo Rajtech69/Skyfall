@@ -13,7 +13,7 @@ from ..credentials import get_api_key
 from .base import Decision, ProviderError, TaskContext, parse_decision
 
 API_BASE = "https://generativelanguage.googleapis.com/v1beta"
-DEFAULT_MODEL = "gemini-2.5-flash"
+DEFAULT_MODEL = "gemini-3.8-flash"
 
 #: Hard cap on what we echo from the UIA tree into the prompt.
 MAX_UIA_CHARS = 4000
@@ -168,17 +168,21 @@ class GeminiProvider:
 
         url = f"{API_BASE}/models/{self.model}:generateContent"
         body = build_request_body(ctx, model=self.model)
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            resp = await client.post(
-                url,
-                params={"key": self._key()},
-                json=body,
-                headers={"content-type": "application/json"},
-            )
+        try:
+            async with httpx.AsyncClient(timeout=60.0) as client:
+                resp = await client.post(
+                    url,
+                    json=body,
+                    headers={"content-type": "application/json", "x-goog-api-key": self._key()},
+                )
+        except httpx.HTTPError as exc:
+            # Do not include the request/exception text: HTTP client messages may
+            # contain request details, and provider errors are shown in the UI.
+            raise ProviderError(f"Gemini request failed ({type(exc).__name__})", retryable=True) from exc
         if resp.status_code == 429:
             raise ProviderError("Gemini rate limited", retryable=True)
         if resp.status_code >= 400:
-            # Never echo the key; the URL carries it as a query param.
+            # Never echo the key; it is sent only in the request header.
             raise ProviderError(
                 f"Gemini HTTP {resp.status_code}: {resp.text[:300]}",
                 retryable=resp.status_code >= 500,

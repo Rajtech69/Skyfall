@@ -15,7 +15,7 @@ from .tasks import PlannerConfig
 @dataclass(slots=True)
 class Settings:
     provider: str = "gemini"
-    model: str = "gemini-2.5-flash"
+    model: str = "gemini-3.8-flash"
     max_steps: int = 50
     step_timeout_ms: int = 30_000
     task_timeout_ms: int = 600_000

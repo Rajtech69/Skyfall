@@ -80,7 +80,7 @@ impl Default for AppSettings {
         Self {
             mode: "act".into(),
             provider: std::env::var("SKYFALL_PROVIDER").unwrap_or_else(|_| "gemini".into()),
-            model: std::env::var("SKYFALL_MODEL").unwrap_or_else(|_| "gemini-2.5-flash".into()),
+            model: std::env::var("SKYFALL_MODEL").unwrap_or_else(|_| "gemini-3.8-flash".into()),
             mute_voice: true,
         }
     }

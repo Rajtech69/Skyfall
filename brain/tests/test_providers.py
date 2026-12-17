@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+import httpx
 import pytest
 
 from skyfall.credentials import get_api_key
@@ -16,7 +17,11 @@ from skyfall.providers import (
     parse_decision,
 )
 from skyfall.providers.gemini import (
+    DEFAULT_MODEL as GEMINI_DEFAULT_MODEL,
+)
+from skyfall.providers.gemini import (
     SYSTEM_RULES,
+    GeminiProvider,
     build_prompt,
     build_request_body,
     parse_gemini_decision,
@@ -140,6 +145,38 @@ def test_request_body_jpeg_mime() -> None:
     frame["image"]["format"] = "jpeg"
     body = build_request_body(ctx(frame=frame))
     assert body["contents"][0]["parts"][0]["inline_data"]["mime_type"] == "image/jpeg"
+
+
+@pytest.mark.asyncio
+async def test_gemini_api_key_uses_header_not_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    api_key = "test-secret-key"
+    captured: dict[str, object] = {}
+
+    class FakeClient:
+        async def __aenter__(self) -> FakeClient:
+            return self
+
+        async def __aexit__(self, *args: object) -> None:
+            return None
+
+        async def post(self, url: str, *, json: dict, headers: dict) -> httpx.Response:
+            captured.update(url=url, headers=headers, body=json)
+            return httpx.Response(
+                200,
+                json=gemini_body('{"explanation":"ready","done":true,"action":null}'),
+            )
+
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: FakeClient())
+    decision = await GeminiProvider(api_key=api_key).decide(ctx())
+
+    assert decision.done is True
+    assert api_key not in str(captured["url"])
+    assert "?" not in str(captured["url"])
+    assert captured["headers"]["x-goog-api-key"] == api_key
+
+
+def test_gemini_default_model_is_current() -> None:
+    assert GEMINI_DEFAULT_MODEL == "gemini-3.8-flash"
 
 
 def test_prompt_includes_task_plan_history_uia() -> None:

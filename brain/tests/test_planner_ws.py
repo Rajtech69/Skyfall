@@ -309,7 +309,7 @@ async def test_hello_announces_provider_and_limits() -> None:
     planner = BrainSession(ScriptedProvider([]), config=PlannerConfig(max_steps=7))
     port, token, server = await run_server(
         planner.handle,
-        provider_info={"name": "gemini", "model": "gemini-2.5-flash", "vision": True},
+        provider_info={"name": "gemini", "model": "gemini-3.8-flash", "vision": True},
         limits=Limits(max_steps=7, step_timeout_ms=1000, task_timeout_ms=5000, unchanged_frames_limit=2),
     )
     async with server, websockets.connect(f"ws://127.0.0.1:{port}") as ws:
@@ -318,7 +318,7 @@ async def test_hello_announces_provider_and_limits() -> None:
         reply = await conn.hello()
         assert reply["payload"]["provider"] == {
             "name": "gemini",
-            "model": "gemini-2.5-flash",
+            "model": "gemini-3.8-flash",
             "vision": True,
         }
         assert reply["payload"]["limits"]["max_steps"] == 7
@@ -361,4 +361,3 @@ async def test_provider_switch_failure_is_reported() -> None:
     assert replies[0]["type"] == "error"
     assert replies[0]["payload"]["code"] == "unsupported"
     assert brain.provider_name == "scripted"  # unchanged
-
