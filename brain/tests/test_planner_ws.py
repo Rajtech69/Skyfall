@@ -121,7 +121,7 @@ async def test_full_task_over_ws(server_pair) -> None:
     stop, stopped = await conn.recv_n(2)
     assert stop["type"] == "stop"
     assert stop["payload"]["reason"] == "task_done"
-    assert stopped["payload"]["state"] == "stopped"
+    assert stopped["payload"]["state"] == "done"
 
 
 # ---------- kill switch ----------
@@ -181,7 +181,16 @@ async def test_confirm_flow_over_ws(server_pair) -> None:
     assert acting["payload"]["state"] == "acting"
 
 
-@pytest.mark.parametrize("server_pair", [[Decision(explanation="place the order", action=CLICK)]], indirect=True)
+@pytest.mark.parametrize(
+    "server_pair",
+    [
+        [
+            Decision(explanation="place the order", action=CLICK),
+            Decision(explanation="no alternative", action=None, done=True),
+        ]
+    ],
+    indirect=True,
+)
 @pytest.mark.asyncio
 async def test_confirm_deny_over_ws(server_pair) -> None:
     conn, _planner, _provider = server_pair
@@ -191,8 +200,11 @@ async def test_confirm_deny_over_ws(server_pair) -> None:
     await conn.send("frame", RISKY_FRAME)
     confirm, _ = await conn.recv_n(2)
     await conn.send("confirm_response", {"confirm_id": confirm["payload"]["confirm_id"], "decision": "deny"})
-    (status,) = await conn.recv_n(1)
-    assert status["payload"]["state"] == "thinking"
+    thinking, stop, done = await conn.recv_n(3)
+    assert thinking["payload"]["state"] == "thinking"
+    assert stop["type"] == "stop"
+    assert stop["payload"]["reason"] == "task_done"
+    assert done["payload"]["state"] == "done"
 
 
 # ---------- guide mode ----------
@@ -217,15 +229,13 @@ async def test_guide_mode_blocks_input_over_ws(server_pair) -> None:
     await conn.recv_n(1)
     assert planner.mode == "guide"  # adopted from the session on first message
 
-    # A click decision is refused by the brain in guide mode.
+    # A click decision is refused by the brain in guide mode; the planner
+    # re-asks on the same frame and accepts the follow-up point_at decision.
     await conn.send("frame", frame())
-    (refusal,) = await conn.recv_n(1)
+    refusal, req, acting = await conn.recv_n(3)
     assert refusal["payload"]["state"] == "thinking"
     assert "Guide mode" in refusal["payload"]["detail"]
-
-    # A point_at decision is allowed (overlay-only).
-    await conn.send("frame", frame())
-    req, acting = await conn.recv_n(2)
+    assert req["type"] == "action_request"
     assert req["payload"]["action"]["kind"] == "point_at"
     assert acting["payload"]["state"] == "acting"
 

@@ -1,12 +1,18 @@
-//! Audio for Skyfall: microphone capture via WASAPI, voice-activity
-//! detection, and the STT seam (local faster-whisper / whisper.cpp, or a
-//! cloud provider).
+//! Audio for Skyfall: microphone capture via WASAPI, noise suppression, voice
+//! activity detection, and the STT/TTS seams.
 //!
-//! The VAD math below is pure and tested; WASAPI and STT engines are
-//! Windows/platform-specific and plug in behind [`AudioSource`] and
-//! [`Transcriber`].
+//! Everything ships in-process and offline with zero setup: WASAPI capture
+//! feeds a pure-Rust RNNoise denoiser (`nnnoiseless`), an RNN voice-activity
+//! gate (`earshot`) decides whether speech is present, and the default
+//! transcriber is Whisper `tiny.en` embedded in the executable and run by the
+//! pure-Rust `candle` runtime. `whisper-cli.exe` remains available as an
+//! optional user-supplied fallback.
+
+#![allow(clippy::chunks_exact_to_as_chunks)]
 
 pub mod dsp;
+pub mod embedded;
+pub mod pipeline;
 pub mod whisper;
 
 #[cfg(windows)]
@@ -15,6 +21,8 @@ pub mod sapi;
 pub mod wasapi;
 
 pub use dsp::SAMPLE_RATE;
+pub use embedded::EmbeddedWhisperTranscriber;
+pub use pipeline::{Denoiser, GateEvent, SpeechGate};
 pub use whisper::WhisperCliTranscriber;
 
 #[cfg(windows)]
@@ -76,6 +84,24 @@ pub trait AudioSource {
 /// The seam: speech-to-text.
 pub trait Transcriber {
     fn transcribe(&mut self, pcm_s16le: &[u8]) -> Result<String, AudioError>;
+}
+
+/// Scripted transcribe double for tests: returns `text` or fails with `fail`.
+#[derive(Debug, Clone, Default)]
+pub struct FakeTranscriber {
+    pub text: String,
+    pub fail: Option<String>,
+    pub calls: usize,
+}
+
+impl Transcriber for FakeTranscriber {
+    fn transcribe(&mut self, _pcm_s16le: &[u8]) -> Result<String, AudioError> {
+        self.calls += 1;
+        match &self.fail {
+            Some(reason) => Err(AudioError::TranscriptionFailed(reason.clone())),
+            None => Ok(self.text.clone()),
+        }
+    }
 }
 
 /// Simple energy-based voice activity detector.

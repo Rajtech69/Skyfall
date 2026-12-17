@@ -14,10 +14,17 @@ until done or stopped. MIT licensed. Repo: `https://github.com/Rajtech69/Skyfall
 ## Current state (2026-12-17)
 
 - **Everything in the original spec is implemented.**
-- Python brain: 184 tests green, ruff clean, mypy clean, CI green.
-- Rust client: workspace compiles; **113 tests pass on the real machine**,
+- Python brain: 189 tests green, ruff clean, mypy clean, CI green.
+- Rust client: workspace compiles, clippy clean; **135 tests pass on the real machine**,
   including live DXGI screen capture, UIA tree reading of a real window and
-  mixed-DPI monitor enumeration.
+  mixed-DPI monitor enumeration. The embedded Whisper `tiny.en` decode is
+  verified separately in release (`cargo test -p skyfall-audio --release
+  transcribes_jfk_sample -- --ignored`, ~5 s on this PC).
+- Voice input and output work fully offline with zero setup inside
+  `skyfall-app.exe`: WASAPI -> pure-Rust RNNoise (`nnnoiseless`) -> pure-Rust
+  VAD (`earshot`) -> embedded candle Whisper `tiny.en` Q8_0 GGUF (weights,
+  tokenizer, mel filters and config compiled in via `include_bytes!`); spoken
+  replies use built-in Windows SAPI TTS.
 - CI (GitHub Actions, windows-latest) is green end to end and produces the
   installers: `Skyfall_0.1.0_x64_en-US.msi` + `Skyfall_0.1.0_x64-setup.exe`.
 - The MSI has been installed on this machine: `C:\Program Files\Skyfall\skyfall-app.exe`
@@ -90,8 +97,13 @@ client/crates/
                     enumeration (real) + DXGI Desktop Duplication capture (real)
   skyfall-uia       UiaReader trait + FakeUiaReader; win32.rs: COM control-view
                     walk, password fields never read, pattern driving
-  skyfall-audio     DSP (decode/mix/resample/PCM16/WAV, tested), VAD, WASAPI
-                    capture, whisper.cpp CLI STT, SAPI TTS
+  skyfall-audio     DSP (decode/mix/resample/PCM16/WAV, tested); WASAPI
+                    capture with in-process pure-Rust RNNoise (nnnoiseless);
+                    earshot RNN VAD gate (pipeline.rs); embedded pure-Rust
+                    Whisper tiny.en Q8_0 GGUF via candle (embedded.rs, weights
+                    compiled in from assets/whisper-tiny-en/, no external
+                    files); optional whisper-cli.exe override; tests with
+                    synthetic PCM; SAPI TTS
   app-tauri/        Tauri 2 shell: main window (task box, settings panel,
                     confirm dialog), click-through overlay window, tray,
                     global hotkey, Esc-Esc kill switch, brain WS client,
@@ -145,7 +157,15 @@ $env:CARGO_PROFILE_DEV_DEBUG = "0"            # paging file is small
 $env:CARGO_INCREMENTAL = "0"
 cargo check --workspace --all-targets -j 2
 cargo test --workspace -j 2
+cargo clippy --workspace --all-targets -j 2 -- -D warnings
+cargo test -p skyfall-audio --release transcribes_jfk_sample -- --ignored
+cargo build --release -p skyfall-app -j 2
 ```
+
+`skyfall-audio` embeds ~44 MB of Whisper assets with `include_bytes!`, so the
+first release build takes a while and the output exe is ~45-55 MB larger than
+before. `rustfmt` is not installed for the GNU toolchain; match the
+surrounding style by hand.
 
 Running the brain live:
 
@@ -181,9 +201,18 @@ Store an API key (Windows Credential Manager, service "skyfall"):
 
 - The installed app has not been smoke-tested with a real LLM yet (needs the
   user's API key). First task: `Open Settings and turn on dark mode`.
-- Push-to-talk hotkey `Ctrl+Alt+Space` currently gates mic capture; STT
-  wiring (WhisperCliTranscriber) into the app's voice thread still needs the
-  whisper.cpp binary + model paths configured.
+- Voice input is fully built in (push-to-talk -> WASAPI -> pure-Rust RNNoise
+  denoise -> earshot VAD -> embedded candle Whisper tiny.en -> `transcript` +
+  fresh frame); no Python, external exe, model download or Settings paths.
+  `whisper-cli.exe` + ggml model paths remain an optional override if both
+  files exist. Voice output is built-in Windows SAPI TTS, muted by default
+  (tray/Settings toggle). The embedded model has not yet been smoke-tested
+  with the user's real microphone (needs API key + a live PTT press).
+- The app's overlay window, task loop fixes (fresh frame after transcript,
+  coordinate conversion before injection, internal replan on blocked/denied,
+  capture/connection retry) and the new embedded voice stack are in the
+  source tree and verified in the release build; the installed MSI copy and
+  CI installers still need a rebuild/reinstall to pick them up.
 - Windows.Graphics.Capture (the primary capture path in the spec) is not
   implemented; DXGI Desktop Duplication is the working path.
 - Guide mode overlay is functional but simple (dot, boxes, bubble).

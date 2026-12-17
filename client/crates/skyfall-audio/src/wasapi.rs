@@ -16,6 +16,7 @@ use windows::Win32::System::Com::{
 };
 
 use crate::dsp::{convert_to_protocol_pcm, CaptureFormat};
+use crate::pipeline::Denoiser;
 use crate::AudioError;
 use crate::AudioSource;
 
@@ -55,6 +56,7 @@ pub struct WasapiSource {
     client: Option<IAudioClient>,
     capture: Option<IAudioCaptureClient>,
     format: Option<CaptureFormat>,
+    denoiser: Denoiser,
     active: bool,
 }
 
@@ -104,6 +106,7 @@ impl AudioSource for WasapiSource {
                 self.client = Some(client);
                 self.capture = Some(capture);
                 self.format = Some(format);
+                self.denoiser = Denoiser::new();
                 self.active = true;
             }
             Ok(())
@@ -147,7 +150,8 @@ impl AudioSource for WasapiSource {
             capture
                 .ReleaseBuffer(frames)
                 .map_err(|e| AudioError::CaptureFailed(format!("ReleaseBuffer: {e}")))?;
-            Ok(Some(pcm))
+            // Pure-Rust RNNoise suppression on the 16 kHz protocol PCM.
+            Ok(Some(self.denoiser.process(&pcm)))
         }
     }
 
@@ -155,6 +159,16 @@ impl AudioSource for WasapiSource {
         if !self.active {
             return Ok(Vec::new());
         }
+        // Drain any packets that were captured but not polled yet so the
+        // end of the utterance is not clipped.
+        let mut tail = Vec::new();
+        for _ in 0..256 {
+            match self.poll() {
+                Ok(Some(chunk)) => tail.extend_from_slice(&chunk),
+                _ => break,
+            }
+        }
+        tail.extend_from_slice(&self.denoiser.flush());
         if let Some(client) = self.client.take() {
             // SAFETY: Stop on an initialized, started client.
             unsafe {
@@ -163,10 +177,11 @@ impl AudioSource for WasapiSource {
         }
         self.capture = None;
         self.format = None;
+        self.denoiser = Denoiser::new();
         self.active = false;
         // SAFETY: matches the CoInitializeEx in start().
         unsafe { CoUninitialize() };
-        Ok(Vec::new())
+        Ok(tail)
     }
 }
 

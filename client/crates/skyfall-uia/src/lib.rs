@@ -35,11 +35,14 @@ pub trait UiaReader {
     fn perform(&self, element_ref: &str, method: UiaMethod, value: Option<&str>) -> Result<(), UiaError>;
 }
 
+/// Recorded `perform` calls: `(element_ref, method, value)`.
+pub type PerformedLog = std::sync::Arc<std::sync::Mutex<Vec<(String, UiaMethod, Option<String>)>>>;
+
 /// Deterministic tree for tests.
 #[derive(Debug, Default, Clone)]
 pub struct FakeUiaReader {
     pub tree: Option<UiaNode>,
-    pub performed: std::sync::Arc<std::sync::Mutex<Vec<(String, UiaMethod, Option<String>)>>>,
+    pub performed: PerformedLog,
 }
 
 impl FakeUiaReader {

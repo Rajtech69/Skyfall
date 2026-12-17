@@ -22,6 +22,15 @@ def main() -> int:
         except ValueError as exc:
             print(str(exc), file=sys.stderr)
             return 1
+    if len(args) == 2 and args[0] == "--list-model-options":
+        from skyfall.model_catalog import list_model_options
+
+        try:
+            print(json.dumps(list_model_options(args[1])))
+            return 0
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
 
     from skyfall.server import main as brain_main
 

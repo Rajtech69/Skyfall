@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skyfall Cursor Animations — Live Gallery</title>
+<style>
+  :root {
+    --bg: #050817;
+    --panel: rgba(255, 255, 255, .045);
+    --line: rgba(255, 255, 255, .1);
+    --text: #edf2ff;
+    --muted: #9fb3cb;
+    --cyan: #5CC8FF;
+    --violet: #8B7BFF;
+    --mint: #4ADE9A;
+    --amber: #FFC857;
+    --coral: #FF5C8A;
+  }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    color: var(--text);
+    background:
+      radial-gradient(900px 460px at 12% -10%, rgba(92, 200, 255, .18), transparent 60%),
+      radial-gradient(760px 420px at 92% 4%, rgba(139, 123, 255, .16), transparent 62%),
+      var(--bg);
+    font: 15px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  .wrap { width: min(1500px, 100%); margin: 0 auto; padding: 38px 24px 56px; }
+  header { display: flex; flex-wrap: wrap; gap: 18px 28px; align-items: flex-end; justify-content: space-between; margin-bottom: 26px; }
+  .eyebrow { margin: 0 0 8px; color: var(--cyan); font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+  h1 { margin: 0 0 10px; font-size: clamp(28px, 4vw, 44px); line-height: 1.08; letter-spacing: -.02em; }
+  .lede { max-width: 720px; margin: 0; color: var(--muted); }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; }
+  .stat { padding: 9px 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--muted); font-size: 12px; }
+  .stat strong { color: var(--text); }
+  .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 22px 0 20px; }
+  .filter {
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 8px 15px;
+    color: var(--muted);
+    background: var(--panel);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color .16s ease, color .16s ease, background .16s ease;
+  }
+  .filter:hover { color: var(--text); border-color: rgba(92, 200, 255, .45); }
+  .filter:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+  .filter[aria-pressed="true"] { color: #04101f; background: var(--cyan); border-color: var(--cyan); }
+  .filter .count { opacity: .72; margin-left: 4px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 18px; }
+  .card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, .025));
+    box-shadow: 0 18px 44px rgba(0, 0, 0, .28);
+  }
+  .card[hidden] { display: none; }
+  .preview {
+    position: relative;
+    height: 272px;
+    overflow: hidden;
+    border-bottom: 1px solid rgba(255, 255, 255, .07);
+    background:
+      radial-gradient(420px 220px at 50% 45%, rgba(92, 200, 255, .09), transparent 72%),
+      #070b1f;
+  }
+  .preview iframe { width: 100%; height: 100%; border: 0; display: block; background: transparent; }
+  .body { display: flex; flex-direction: column; gap: 9px; padding: 15px 16px 17px; flex: 1; }
+  .title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  h2 { margin: 0; font-size: 16px; letter-spacing: -.01em; }
+  .tag {
+    flex: none;
+    padding: 4px 8px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--accent) 48%, transparent);
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: 11.5px; }
+  .meta span { padding: 3px 8px; border-radius: 7px; background: rgba(255, 255, 255, .045); }
+  .summary { margin: 0; color: #c9d7e9; font-size: 12.5px; flex: 1; }
+  .pill { margin: 0; color: var(--muted); font-size: 11.5px; }
+  .pill strong { color: var(--text); font-weight: 600; }
+  .open { color: var(--cyan); font-size: 12.5px; font-weight: 600; text-decoration: none; }
+  .open:hover { text-decoration: underline; }
+  .open:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; border-radius: 4px; }
+  .status { margin: 0 0 14px; color: var(--muted); font-size: 12px; }
+  footer { margin-top: 30px; color: var(--muted); font-size: 12px; }
+  footer a { color: var(--cyan); }
+  noscript { display: block; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+  noscript a { color: var(--cyan); }
+  @media (max-width: 520px) {
+    .wrap { padding: 24px 14px 40px; }
+    .grid { grid-template-columns: 1fr; }
+    .preview { height: 236px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <p class="eyebrow">Skyfall overlay cursor pack</p>
+      <h1>Cursor Animations</h1>
+      <p class="lede">All 14 standalone HTML/CSS cursor animations — 8 core states and 6 variants. Every state has its own motion language, accent color, status pill, and a reduced-motion still pose.</p>
+    </div>
+    <div class="stats" aria-label="Pack summary">
+      <div class="stat"><strong>14</strong> animations</div>
+      <div class="stat"><strong>8</strong> core states</div>
+      <div class="stat"><strong>6</strong> variants</div>
+    </div>
+  </header>
+
+  <div class="filters" role="toolbar" aria-label="Filter cursor animations">
+    <button class="filter" type="button" data-filter="all" aria-pressed="true">All <span class="count">14</span></button>
+    <button class="filter" type="button" data-filter="core" aria-pressed="false">Core states <span class="count">8</span></button>
+    <button class="filter" type="button" data-filter="variant" aria-pressed="false">Variants <span class="count">6</span></button>
+  </div>
+  <p class="status" id="status" role="status" aria-live="polite">Showing all 14 animations</p>
+
+  <div class="grid" id="grid" role="list"></div>
+  <noscript>
+    <p>JavaScript is off, so the live grid is hidden. Open the files directly:
+      <a href="cursors/cursor-idle.html">Idle</a>,
+      <a href="cursors/cursor-listening.html">Listening</a>,
+      <a href="cursors/cursor-thinking.html">Thinking</a>,
+      <a href="cursors/cursor-working.html">Working</a>,
+      <a href="cursors/cursor-paused.html">Paused</a>,
+      <a href="cursors/cursor-done.html">Done</a>,
+      <a href="cursors/cursor-error.html">Error</a>,
+      <a href="cursors/cursor-fall-to-target.html">Fall to Target</a>,
+      <a href="cursors/variants/fall-lockon.html">Fall: Lock-on</a>,
+      <a href="cursors/variants/fall-meteor.html">Fall: Meteor</a>,
+      <a href="cursors/variants/paused-curious.html">Paused: Curious</a>,
+      <a href="cursors/variants/paused-sleepy.html">Paused: Sleepy</a>,
+      <a href="cursors/variants/working-hopscotch.html">Working: Hopscotch</a>,
+      <a href="cursors/variants/working-radar.html">Working: Radar</a>.
+    </p>
+  </noscript>
+
+  <footer>
+    Machine-readable catalog: <a href="manifest.json">manifest.json</a> ·
+    Integration guide: <a href="README.md">README.md</a> ·
+    App docs: <a href="../../../../../docs/CURSOR-ANIMATIONS.md">docs/CURSOR-ANIMATIONS.md</a>
+  </footer>
+</div>
+
+<script>
+  const animations = [
+    { file: "cursors/cursor-idle.html", name: "Idle", group: "core", accent: "#5CC8FF", duration: "3.6s", pill: "None (intentionally unobtrusive)", size: "128x128", summary: "Weightless float with breathing radial aura, clipped specular shimmer, and ambient floating motes." },
+    { file: "cursors/cursor-listening.html", name: "Listening", group: "core", accent: "#5CC8FF", duration: "2.1s / 1.05s", pill: "Listening (live mini audio-bar equalizer)", size: "128x128", summary: "Three staggered harmonic acoustic rings, reactive halo, rhythmic lean-in pulse, and glowing tip dot." },
+    { file: "cursors/cursor-thinking.html", name: "Thinking", group: "core", accent: "#8B7BFF", duration: "1.8s – 5.6s", pill: "Thinking (3 bouncing violet dots)", size: "128x128", summary: "Clipped diagonal liquid-glass sheen sweep across the cursor body with three counter-orbiting neural sparks." },
+    { file: "cursors/cursor-working.html", name: "Working", group: "core", accent: "#5CC8FF", duration: "3.4s", pill: "Working (3 hopping cyan dots)", size: "400x260", summary: "Closed orbital glide with a glowing comet path streak, five graduated motion-blur ghosts, and banking tilt." },
+    { file: "cursors/cursor-paused.html", name: "Paused", group: "core", accent: "#FFC857", duration: "5.4s", pill: "Paused (breathing amber pause bars)", size: "128x128", summary: "Warm amber resting sway with natural single-then-double blink cadence, specular eye glints, and soft blush." },
+    { file: "cursors/cursor-done.html", name: "Done", group: "core", accent: "#4ADE9A", duration: "3.2s", pill: "Done (auto-fading mint confirmation pill)", size: "128x128", summary: "Elastic arrival squash-and-stretch pop, expanding confirmation ring, 6 burst sparkles, and spring-drawn checkmark." },
+    { file: "cursors/cursor-error.html", name: "Error", group: "core", accent: "#FF5C8A", duration: "3.2s", pill: "Error (auto-fading coral alert pill)", size: "128x128", summary: "Damped horizontal + rotational recoil shake, warning pulse ring, and popping exclamation badge." },
+    { file: "cursors/cursor-fall-to-target.html", name: "Fall to Target", group: "core", accent: "#5CC8FF", duration: "5.0s", pill: "Clicked Search (spring-up mint toast)", size: "420x300", summary: "Gravity-curved dive with dual-layer bloom trail, aerodynamic stretch, impact squash-rebound, radial sparks, and tactile button sweep." },
+    { file: "cursors/variants/fall-lockon.html", name: "Fall: Lock-on", group: "variant", accent: "#4ADE9A", duration: "5.0s", pill: "Clicked Send (mint confirmation toast)", size: "420x300", summary: "Corner targeting brackets snap and laser-scan the button, flash mint on lock, cursor pulls back in anticipation, then dives straight down." },
+    { file: "cursors/variants/fall-meteor.html", name: "Fall: Meteor", group: "variant", accent: "#5CC8FF", duration: "5.0s", pill: "Clicked target (post-impact toast)", size: "420x300", summary: "Steep atmospheric re-entry with twinkling starfield, dual-layer plasma trail, white-cyan impact flash, damped camera shake, debris sparks, and wide shockwaves." },
+    { file: "cursors/variants/paused-curious.html", name: "Paused: Curious", group: "variant", accent: "#FFC857", duration: "6.4s", pill: "Paused (pulsing amber dot)", size: "128x128", summary: "Expressive pupils with glints glance left, right, and upward with synchronized head tilts and a natural double-blink." },
+    { file: "cursors/variants/paused-sleepy.html", name: "Paused: Sleepy", group: "variant", accent: "#FFC857", duration: "7.4s", pill: "Paused (sleep-synced breathing dot)", size: "128x128", summary: "Two-stage drowsy eyelid droop and head nod with sinusoidal floating Zs followed by a springy startle wake-up." },
+    { file: "cursors/variants/working-hopscotch.html", name: "Working: Hopscotch", group: "variant", accent: "#5CC8FF", duration: "6.0s", pill: "Working (3 hopping cyan dots)", size: "420x260", summary: "Anticipation crouch, parabolic stepping-stone leaps with landing squash, a filling progress rail, and pad impact ripples." },
+    { file: "cursors/variants/working-radar.html", name: "Working: Radar", group: "variant", accent: "#5CC8FF", duration: "3.0s", pill: "Scanning (pulsing cyan radar dot)", size: "400x280", summary: "Phosphor-persistence radar sweep with crosshairs, sonar pulses, five angle-synced pinging blips, and a gently tracking center cursor." }
+  ];
+
+  const grid = document.getElementById("grid");
+  const status = document.getElementById("status");
+  const filters = Array.from(document.querySelectorAll(".filter"));
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  for (const item of animations) {
+    const card = el("article", "card");
+    card.setAttribute("role", "listitem");
+    card.dataset.group = item.group;
+    card.style.setProperty("--accent", item.accent);
+
+    const preview = el("div", "preview");
+    const frame = document.createElement("iframe");
+    frame.src = item.file;
+    frame.title = `${item.name} cursor animation`;
+    frame.loading = "lazy";
+    frame.setAttribute("sandbox", "allow-same-origin allow-scripts");
+    preview.appendChild(frame);
+
+    const body = el("div", "body");
+    const titleRow = el("div", "title-row");
+    titleRow.appendChild(el("h2", "", item.name));
+    titleRow.appendChild(el("span", "tag", item.group === "core" ? "Core" : "Variant"));
+    body.appendChild(titleRow);
+
+    const meta = el("div", "meta");
+    meta.appendChild(el("span", "", `Accent ${item.accent}`));
+    meta.appendChild(el("span", "", `Loop ${item.duration}`));
+    meta.appendChild(el("span", "", item.size));
+    body.appendChild(meta);
+
+    body.appendChild(el("p", "summary", item.summary));
+    const pill = el("p", "pill");
+    pill.append("Status pill: ");
+    pill.appendChild(el("strong", "", item.pill));
+    body.appendChild(pill);
+
+    const link = el("a", "open", "Open standalone animation ↗");
+    link.href = item.file;
+    link.target = "_blank";
+    link.rel = "noopener";
+    body.appendChild(link);
+
+    card.append(preview, body);
+    grid.appendChild(card);
+  }
+
+  function applyFilter(filter) {
+    let shown = 0;
+    for (const button of filters) {
+      button.setAttribute("aria-pressed", String(button.dataset.filter === filter));
+    }
+    for (const card of grid.children) {
+      const visible = filter === "all" || card.dataset.group === filter;
+      card.hidden = !visible;
+      if (visible) shown += 1;
+    }
+    const label = filter === "all" ? "all" : filter === "core" ? "core states" : "variants";
+    status.textContent = filter === "all"
+      ? `Showing all ${shown} animations`
+      : `Showing ${shown} ${label}`;
+  }
+
+  for (const button of filters) {
+    button.addEventListener("click", () => applyFilter(button.dataset.filter));
+  }
+</script>
+</body>
+</html>

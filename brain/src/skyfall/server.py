@@ -128,9 +128,18 @@ async def _handle_connection(
             if msg is None:
                 break
             reply_to = msg["id"]
-            replies = await handler(session, msg)
+            try:
+                replies = await handler(session, msg)
+            except Exception as exc:  # never let one bad message kill the loop
+                log.exception("handler failed for %s", msg.get("type"))
+                await _send_error(ws, "internal", f"brain handler failed: {exc}"[:500], True, reply_to)
+                continue
             for reply in replies:
-                await _send_json(ws, reply)
+                try:
+                    await _send_json(ws, reply)
+                except Exception as exc:
+                    log.exception("could not send reply")
+                    await _send_error(ws, "internal", f"could not send reply: {exc}"[:500], False, reply_to)
     finally:
         log.info("session %s disconnected", session.session_id)
 

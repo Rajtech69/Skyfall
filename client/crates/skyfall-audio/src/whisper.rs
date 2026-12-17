@@ -38,29 +38,46 @@ impl Transcriber for WhisperCliTranscriber {
         std::fs::create_dir_all(&dir)
             .map_err(|e| AudioError::TranscriptionFailed(format!("temp dir: {e}")))?;
         let wav_path = dir.join("utterance.wav");
+        let txt_path = dir.join("utterance.txt");
+        let _ = std::fs::remove_file(&txt_path);
         std::fs::write(&wav_path, pcm16k_to_wav(pcm_s16le))
             .map_err(|e| AudioError::TranscriptionFailed(format!("write wav: {e}")))?;
 
         let mut cmd = Command::new(&self.exe);
-        cmd.arg("-m").arg(&self.model).arg("-f").arg(&wav_path).arg("-nt").arg("-otxt");
+        // `-of` sets the output basename so whisper.cpp writes utterance.txt
+        // (without it the txt is named after the input: utterance.wav.txt).
+        cmd.arg("-m")
+            .arg(&self.model)
+            .arg("-f")
+            .arg(&wav_path)
+            .arg("-of")
+            .arg(dir.join("utterance"))
+            .arg("-nt")
+            .arg("-otxt");
         if let Some(lang) = &self.language {
             cmd.arg("-l").arg(lang);
+        }
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
         }
         let output = cmd
             .output()
             .map_err(|e| AudioError::TranscriptionFailed(format!("run {}: {e}", self.exe.display())))?;
 
-        // whisper.cpp writes <basename>.txt next to the wav.
-        let txt_path = dir.join("utterance.txt");
         let text = std::fs::read_to_string(&txt_path)
             .map_err(|e| AudioError::TranscriptionFailed(format!("read transcript: {e}")))?;
         let _ = std::fs::remove_file(&wav_path);
         let _ = std::fs::remove_file(&txt_path);
 
         if !output.status.success() && text.trim().is_empty() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            let detail = stderr.lines().rev().find(|line| !line.trim().is_empty()).unwrap_or("");
             return Err(AudioError::TranscriptionFailed(format!(
-                "whisper-cli exited with {}",
-                output.status
+                "whisper-cli exited with {}{}",
+                output.status,
+                if detail.is_empty() { String::new() } else { format!(": {}", detail.trim()) }
             )));
         }
         Ok(text.trim().to_string())

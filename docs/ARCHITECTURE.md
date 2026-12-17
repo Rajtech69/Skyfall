@@ -53,7 +53,9 @@ skyfall-core      coordinate conversion + client-side safety enforcement
 skyfall-input     InputInjector trait; SendInput impl; smooth glide; chords
 skyfall-capture   ScreenCapturer trait; monitor enumeration + DXGI duplication
 skyfall-uia       UiaReader trait; COM control-view walk; pattern driving
-skyfall-audio     AudioSource/Transcriber/Tts traits; WASAPI; whisper.cpp; SAPI
+skyfall-audio     AudioSource/Transcriber/Tts traits; WASAPI; RNNoise
+                  (nnnoiseless); RNN VAD (earshot); embedded Whisper tiny.en
+                  (candle GGUF, compiled in); optional whisper.cpp CLI; SAPI
 app-tauri         Tauri shell: tray, hotkey, overlay, kill switch, brain client
 ```
 
@@ -77,9 +79,21 @@ See `skyfall-core::coords` (`image_to_virtual`, `monitor_at`,
 ## Voice
 
 Push-to-talk (global hotkey) → WASAPI capture → PCM s16le/16 kHz/mono →
-`audio_chunk` → brain. STT: whisper.cpp CLI locally (offline, model supplied
-by the user) or a cloud provider. VAD ends the utterance. TTS (SAPI) is
-optional and off by default.
+`nnnoiseless` RNNoise suppression (inside the WASAPI source) → `earshot` RNN
+voice-activity gate (rejects silence, clicks and background noise) → on
+release the embedded Whisper `tiny.en` Q8_0 GGUF runs locally through the
+pure-Rust `candle` runtime on CPU → client sends a final `transcript` plus a
+fresh `frame` to the brain. Everything for voice input (weights, tokenizer,
+mel filters, config) is compiled into `skyfall-app.exe` under
+`crates/skyfall-audio/assets/whisper-tiny-en/`; there is no Python, external
+binary, model file or network step. If the user supplies and configures a
+working `whisper-cli.exe` + model in Settings, that is used as an optional
+override; otherwise the built-in model is always available. Empty/silent
+recordings are ignored. The brain still accepts `audio_chunk` as a harmless
+listening acknowledgement for older clients. Spoken replies use the built-in
+Windows SAPI voice (`ISpVoice`), muted until enabled via the tray or Settings;
+the SAPI worker speaks the decision's `say` / final summary when unmuted and
+stays silent when muted.
 
 ## Safety
 

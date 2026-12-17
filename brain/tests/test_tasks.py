@@ -102,6 +102,7 @@ async def test_done_stops_task() -> None:
     outs = await r.on_frame(frame())
     assert types(outs) == ["stop", "status"]
     assert outs[0][1]["reason"] == "task_done"
+    assert outs[1][1]["state"] == "done"
     assert r.stopped
 
 
@@ -187,7 +188,7 @@ async def test_kill_switch_cancels_pending_confirm() -> None:
     outs = await r.on_frame(risky)
     assert "confirm_request" in types(outs)
     r.stop("kill_switch")
-    again = r.on_confirm_response(outs[0][1]["confirm_id"], "approve")
+    again = await r.on_confirm_response(outs[0][1]["confirm_id"], "approve")
     # stopped: approving afterwards must not execute anything
     assert all(t != "action_request" for t, _ in again)
 
@@ -213,7 +214,7 @@ async def test_confirm_approve_executes() -> None:
     risky = frame(uia={"name": "Checkout", "role": "window", "rect": {"x": 0, "y": 0, "w": 10, "h": 10}})
     outs = await r.on_frame(risky)
     confirm_id = outs[0][1]["confirm_id"]
-    outs = r.on_confirm_response(confirm_id, "approve")
+    outs = await r.on_confirm_response(confirm_id, "approve")
     assert types(outs) == ["action_request", "status"]
     assert outs[0][1]["safety"]["class"] == "confirmed"
     assert r.awaiting_result
@@ -221,13 +222,17 @@ async def test_confirm_approve_executes() -> None:
 
 @pytest.mark.asyncio
 async def test_confirm_deny_replans() -> None:
-    r, _, _ = runner([decision()])
+    r, provider, _ = runner(
+        [decision(), Decision(explanation="no safe alternative", action=None, done=True)]
+    )
     risky = frame(uia={"name": "Checkout", "role": "window", "rect": {"x": 0, "y": 0, "w": 10, "h": 10}})
     outs = await r.on_frame(risky)
-    outs = r.on_confirm_response(outs[0][1]["confirm_id"], "deny")
-    assert types(outs) == ["status"]
+    outs = await r.on_confirm_response(outs[0][1]["confirm_id"], "deny")
+    assert types(outs) == ["status", "stop", "status"]
     assert not r.awaiting_result
     assert r.history[-1].detail == "user denied the action"
+    assert len(provider.calls) == 2
+    assert any("denied" in entry.detail for entry in provider.calls[1].history)
 
 
 @pytest.mark.asyncio
@@ -235,7 +240,7 @@ async def test_confirm_abort_stops() -> None:
     r, _, _ = runner([decision()])
     risky = frame(uia={"name": "Checkout", "role": "window", "rect": {"x": 0, "y": 0, "w": 10, "h": 10}})
     outs = await r.on_frame(risky)
-    outs = r.on_confirm_response(outs[0][1]["confirm_id"], "abort_task")
+    outs = await r.on_confirm_response(outs[0][1]["confirm_id"], "abort_task")
     assert outs[0][1]["reason"] == "user_stop"
 
 
@@ -244,14 +249,14 @@ async def test_confirm_wrong_id_rejected() -> None:
     r, _, _ = runner([decision()])
     risky = frame(uia={"name": "Checkout", "role": "window", "rect": {"x": 0, "y": 0, "w": 10, "h": 10}})
     await r.on_frame(risky)
-    outs = r.on_confirm_response("00000000-0000-0000-0000-000000000000", "approve")
+    outs = await r.on_confirm_response("00000000-0000-0000-0000-000000000000", "approve")
     assert outs[0][0] == "error"
 
 
 @pytest.mark.asyncio
 async def test_confirm_when_nothing_pending_rejected() -> None:
     r, _, _ = runner([])
-    outs = r.on_confirm_response("00000000-0000-0000-0000-000000000000", "approve")
+    outs = await r.on_confirm_response("00000000-0000-0000-0000-000000000000", "approve")
     assert outs[0][0] == "error"
 
 
@@ -260,11 +265,51 @@ async def test_confirm_when_nothing_pending_rejected() -> None:
 
 @pytest.mark.asyncio
 async def test_blocked_action_never_sent() -> None:
-    r, _, _ = runner([decision(action={"kind": "type_text", "text": "hunter2"})])
+    r, _, _ = runner(
+        [
+            decision(action={"kind": "type_text", "text": "hunter2"}),
+            Decision(explanation="cannot type there", action=None, done=True),
+        ]
+    )
     uac = frame(uia={"name": "User Account Control", "role": "window", "rect": {"x": 0, "y": 0, "w": 10, "h": 10}})
     outs = await r.on_frame(uac)
     assert all(t != "action_request" and t != "confirm_request" for t, _ in outs)
-    assert "blocked by safety gate" in r.history[-1].detail
+    assert "blocked by safety gate" in r.history[0].detail
+
+
+@pytest.mark.asyncio
+async def test_replan_stops_after_repeated_refusals() -> None:
+    blocked = decision(action={"kind": "type_text", "text": "hunter2"})
+    r, provider, _ = runner([blocked, decision(explanation="still blocked"), decision(explanation="blocked again")])
+    uac = frame(uia={"name": "User Account Control", "role": "window", "rect": {"x": 0, "y": 0, "w": 10, "h": 10}})
+    outs = await r.on_frame(uac)
+    assert all(t != "action_request" and t != "confirm_request" for t, _ in outs)
+    assert outs[-2][1]["reason"] == "error"
+    assert r.stopped
+    assert len(provider.calls) == 3
+
+
+@pytest.mark.asyncio
+async def test_history_records_executed_action() -> None:
+    second = {"kind": "click", "x": 200, "y": 300}
+    r, _, _ = runner([decision(), decision(action=second)])
+    await r.on_frame(frame())
+    r.on_action_result({"ok": True, "screen_changed": True})
+    await r.on_frame(frame())
+    r.on_action_result({"ok": True, "screen_changed": True})
+    assert [entry.action for entry in r.history] == [CLICK, second]
+
+
+@pytest.mark.asyncio
+async def test_action_result_detail_is_truncated() -> None:
+    r, _, _ = runner([decision()])
+    await r.on_frame(frame())
+    long_message = "x" * 300
+    outs = r.on_action_result(
+        {"ok": False, "error": {"code": "input_failed", "message": long_message}}
+    )
+    (status,) = outs
+    assert len(status[1]["detail"]) <= 200
 
 
 @pytest.mark.asyncio

@@ -122,21 +122,17 @@ fn find_output(d3d: &D3d, display_id: &str) -> Result<IDXGIOutput, CaptureError>
     let adapter: IDXGIAdapter = unsafe { dxgi_device.GetAdapter() }
         .map_err(|e| CaptureError::Failed(format!("GetAdapter: {e}")))?;
     let mut i = 0u32;
-    loop {
-        match unsafe { adapter.EnumOutputs(i) } {
-            Ok(output) => {
-                let desc = unsafe { output.GetDesc() }
-                    .map_err(|e| CaptureError::Failed(format!("GetDesc: {e}")))?;
-                let name = String::from_utf16_lossy(
-                    &desc.DeviceName.iter().take_while(|c| **c != 0).copied().collect::<Vec<u16>>(),
-                );
-                if name.eq_ignore_ascii_case(display_id) {
-                    return Ok(output);
-                }
-                i += 1;
-            }
-            Err(_) => break, // DXGI_ERROR_NOT_FOUND: no more outputs
+    // DXGI_ERROR_NOT_FOUND means there are no more outputs.
+    while let Ok(output) = unsafe { adapter.EnumOutputs(i) } {
+        let desc = unsafe { output.GetDesc() }
+            .map_err(|e| CaptureError::Failed(format!("GetDesc: {e}")))?;
+        let name = String::from_utf16_lossy(
+            &desc.DeviceName.iter().take_while(|c| **c != 0).copied().collect::<Vec<u16>>(),
+        );
+        if name.eq_ignore_ascii_case(display_id) {
+            return Ok(output);
         }
+        i += 1;
     }
     Err(CaptureError::DisplayNotFound(display_id.to_string()))
 }

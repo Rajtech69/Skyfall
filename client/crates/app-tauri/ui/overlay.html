@@ -50,6 +50,7 @@
       const POINTER_HOTSPOT = { x: 20, y: 12 };
 
       let state = "idle";
+      let last = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
 
       function scaleFor(next) {
         const [w] = SIZES[next];
@@ -66,10 +67,14 @@
         cursor.style.width = `${w}px`;
         cursor.style.height = `${h}px`;
         cursor.style.transform = `scale(${scaleFor(next)})`;
+        // Show the animated cursor for active states (listening, thinking,
+        // working, paused, done, error) even before a target point exists.
+        if (next !== "idle") place(last.x, last.y);
       }
 
       function place(x, y) {
         if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        last = { x, y };
         const [w, h] = SIZES[state];
         const scale = scaleFor(state);
         const scene = w > 200;

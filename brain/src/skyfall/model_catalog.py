@@ -19,25 +19,55 @@ _MODEL_ENDPOINTS = {
 }
 
 
-def _extract_models(provider: str, body: dict[str, Any]) -> list[str]:
+def _entries(provider: str, body: dict[str, Any]) -> list[dict[str, Any]]:
     entries = body.get("models", []) if provider in {"gemini", "ollama", "lmstudio"} else body.get("data", [])
     if not isinstance(entries, list):
         raise ValueError("provider returned an unexpected model list")
-    names: set[str] = set()
-    for entry in entries:
-        if not isinstance(entry, dict):
+    return [entry for entry in entries if isinstance(entry, dict)]
+
+
+def _model_id(provider: str, entry: dict[str, Any]) -> str | None:
+    # OpenAI-compatible catalogs include a human-readable `name` and the
+    # exact request token in `id`. The planner must send the latter.
+    key_order = ("name", "id") if provider == "gemini" else ("id", "name")
+    value = entry.get(key_order[0]) or entry.get(key_order[1])
+    return value.removeprefix("models/") if isinstance(value, str) and value else None
+
+
+def _extract_models(provider: str, body: dict[str, Any]) -> list[str]:
+    names = {_model_id(provider, entry) for entry in _entries(provider, body)}
+    return sorted((name for name in names if name), key=str.casefold)
+
+
+def _model_options(provider: str, body: dict[str, Any]) -> list[dict[str, Any]]:
+    """Keep provider IDs separate from labels and expose reported capabilities."""
+    options: dict[str, dict[str, Any]] = {}
+    for entry in _entries(provider, body):
+        model_id = _model_id(provider, entry)
+        if not model_id:
             continue
-        # OpenAI-compatible catalogs include a human-readable `name` and the
-        # exact request token in `id`. The planner must send the latter.
-        key_order = ("name", "id") if provider == "gemini" else ("id", "name")
-        name = entry.get(key_order[0]) or entry.get(key_order[1])
-        if isinstance(name, str) and name:
-            names.add(name.removeprefix("models/"))
-    return sorted(names, key=str.casefold)
+        display_name = entry.get("displayName") or entry.get("name")
+        option: dict[str, Any] = {"id": model_id}
+        if isinstance(display_name, str) and display_name and display_name != model_id:
+            option["name"] = display_name
+
+        if provider == "openrouter":
+            architecture = entry.get("architecture")
+            modalities = architecture.get("input_modalities") if isinstance(architecture, dict) else None
+            if isinstance(modalities, list) and all(isinstance(item, str) for item in modalities):
+                option["vision"] = any(item.lower() in {"image", "image_url"} for item in modalities)
+            context = entry.get("context_length")
+            if isinstance(context, int) and context > 0:
+                option["context_length"] = context
+            top_provider = entry.get("top_provider")
+            output = top_provider.get("max_completion_tokens") if isinstance(top_provider, dict) else None
+            if isinstance(output, int) and output > 0:
+                option["max_output_tokens"] = output
+        options[model_id] = option
+    return sorted(options.values(), key=lambda item: item["id"].casefold())
 
 
-def list_models(provider: str) -> list[str]:
-    """Return every model identifier exposed by the selected provider."""
+def _fetch_catalog(provider: str) -> tuple[str, dict[str, Any]]:
     name = provider.strip().lower()
     try:
         url, auth_header = _MODEL_ENDPOINTS[name]
@@ -67,7 +97,44 @@ def list_models(provider: str) -> list[str]:
         raise ValueError(f"{name} returned an invalid model list") from exc
     if not isinstance(body, dict):
         raise ValueError(f"{name} returned an unexpected model list")
+    return name, body
+
+
+def list_models(provider: str) -> list[str]:
+    """Return every model identifier exposed by the selected provider."""
+    name, body = _fetch_catalog(provider)
     models = _extract_models(name, body)
     if not models:
         raise ValueError(f"{name} did not return any models")
     return models
+
+
+def list_model_options(provider: str) -> list[dict[str, Any]]:
+    """Return exact IDs, display labels, and capability metadata when reported."""
+    name, body = _fetch_catalog(provider)
+    options = _model_options(name, body)
+    if not options:
+        raise ValueError(f"{name} did not return any models")
+    return options
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI used by the desktop app when running from a source checkout."""
+    import json
+    import sys
+
+    args = sys.argv[1:] if argv is None else argv
+    if len(args) != 2 or args[0] not in {"--list-models", "--list-model-options"}:
+        print("usage: python -m skyfall.model_catalog (--list-models|--list-model-options) PROVIDER", file=sys.stderr)
+        return 2
+    try:
+        result: Any = list_models(args[1]) if args[0] == "--list-models" else list_model_options(args[1])
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    print(json.dumps(result))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

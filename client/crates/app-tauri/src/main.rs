@@ -5,6 +5,7 @@
 
 mod brain_client;
 mod overlay;
+mod single_instance;
 mod voice;
 
 use brain_client::{BrainChannel, ClientState};
@@ -53,7 +54,9 @@ fn set_mode(app: AppHandle, mode: String) -> Result<(), String> {
             set: SettingsSet { mode: Some(m), mute_voice: None, provider: None, model: None },
         })),
     );
-    app.state::<BrainChannel>().send(env)
+    let _ = app.state::<BrainChannel>().send(env);
+    let _ = app.emit("status", format!("mode: {:?}", m).to_lowercase());
+    Ok(())
 }
 
 #[tauri::command]
@@ -73,12 +76,27 @@ fn confirm_action(app: AppHandle, confirm_id: String, decision: String) -> Resul
 
 // ---------- settings (the configuration UI) ----------
 
+fn default_whisper_exe() -> String {
+    std::env::var("SKYFALL_WHISPER_EXE").unwrap_or_default()
+}
+
+fn default_whisper_model() -> String {
+    std::env::var("SKYFALL_WHISPER_MODEL").unwrap_or_default()
+}
+
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 struct AppSettings {
     mode: String,
     provider: String,
     model: String,
     mute_voice: bool,
+    /// Voice input: optional whisper.cpp executable override (the built-in
+    /// Whisper model is used when this path or the model path is blank/missing).
+    #[serde(default = "default_whisper_exe")]
+    whisper_exe: String,
+    /// Voice input: optional ggml model override for the external whisper.cpp CLI.
+    #[serde(default = "default_whisper_model")]
+    whisper_model: String,
 }
 
 impl Default for AppSettings {
@@ -88,6 +106,8 @@ impl Default for AppSettings {
             provider: std::env::var("SKYFALL_PROVIDER").unwrap_or_else(|_| "gemini".into()),
             model: std::env::var("SKYFALL_MODEL").unwrap_or_else(|_| "gemini-3.8-flash".into()),
             mute_voice: true,
+            whisper_exe: default_whisper_exe(),
+            whisper_model: default_whisper_model(),
         }
     }
 }
@@ -183,13 +203,19 @@ fn apply_settings(app: AppHandle, settings: AppSettings) -> Result<(), String> {
             },
         })),
     );
-    app.state::<BrainChannel>().send(env)?;
+    // The brain is re-configured on reconnect too, so a temporarily
+    // disconnected brain must not make saving settings look like a failure.
+    if let Err(error) = app.state::<BrainChannel>().send(env) {
+        if !error.contains("not connected") && !error.contains("closed") {
+            return Err(error);
+        }
+    }
     Ok(())
 }
 
 /// Save a provider key through the brain's Python keyring helper. The key is
 /// sent on stdin so it never appears in a process command line or a file.
-#[tauri::command]
+#[tauri::command(async)]
 fn store_api_key(provider: String, key: String) -> Result<(), String> {
     const PROVIDERS: &[&str] = &["gemini", "openai", "anthropic", "openrouter", "groq", "ollama", "lmstudio"];
     let provider = provider.trim().to_ascii_lowercase();
@@ -227,16 +253,18 @@ fn store_api_key(provider: String, key: String) -> Result<(), String> {
     }
 }
 
-#[tauri::command]
-fn list_provider_models(provider: String) -> Result<Vec<String>, String> {
-    let provider = provider.trim().to_ascii_lowercase();
-    const PROVIDERS: &[&str] = &["gemini", "openai", "anthropic", "openrouter", "groq", "ollama", "lmstudio"];
-    if !PROVIDERS.contains(&provider.as_str()) {
-        return Err("Choose a supported provider first.".into());
-    }
-    let brain = bundled_brain().ok_or("The bundled Skyfall brain is missing. Reinstall Skyfall.")?;
-    let output = Command::new(brain)
-        .args(["--list-models", provider.as_str()])
+/// Run the model catalog helper: the bundled brain when installed, otherwise
+/// the brain's Python environment from the source checkout.
+fn model_catalog_output(args: &[&str]) -> Result<Vec<u8>, String> {
+    let (program, prefix): (PathBuf, Vec<String>) = if let Some(brain) = bundled_brain() {
+        (brain, Vec::new())
+    } else {
+        let python = key_manager_python()?;
+        (python, vec!["-m".into(), "skyfall.model_catalog".into()])
+    };
+    let output = Command::new(program)
+        .args(&prefix)
+        .args(args)
         .creation_flags(CREATE_NO_WINDOW)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -246,13 +274,45 @@ fn list_provider_models(provider: String) -> Result<Vec<String>, String> {
         let message = String::from_utf8_lossy(&output.stderr).trim().to_string();
         return Err(if message.is_empty() { "Could not load the provider's models.".into() } else { message });
     }
-    serde_json::from_slice(&output.stdout).map_err(|_| "The provider returned an invalid model list.".into())
+    Ok(output.stdout)
+}
+
+#[tauri::command(async)]
+fn list_provider_models(provider: String) -> Result<Vec<String>, String> {
+    let provider = provider.trim().to_ascii_lowercase();
+    const PROVIDERS: &[&str] = &["gemini", "openai", "anthropic", "openrouter", "groq", "ollama", "lmstudio"];
+    if !PROVIDERS.contains(&provider.as_str()) {
+        return Err("Choose a supported provider first.".into());
+    }
+    let stdout = model_catalog_output(&["--list-models", provider.as_str()])?;
+    serde_json::from_slice(&stdout).map_err(|_| "The provider returned an invalid model list.".into())
+}
+
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
+struct ProviderModelOption {
+    id: String,
+    name: Option<String>,
+    vision: Option<bool>,
+    context_length: Option<u32>,
+    max_output_tokens: Option<u32>,
+}
+
+#[tauri::command(async)]
+fn list_provider_model_options(provider: String) -> Result<Vec<ProviderModelOption>, String> {
+    let provider = provider.trim().to_ascii_lowercase();
+    const PROVIDERS: &[&str] = &["gemini", "openai", "anthropic", "openrouter", "groq", "ollama", "lmstudio"];
+    if !PROVIDERS.contains(&provider.as_str()) {
+        return Err("Choose a supported provider first.".into());
+    }
+    let stdout = model_catalog_output(&["--list-model-options", provider.as_str()])?;
+    serde_json::from_slice(&stdout).map_err(|_| "The provider returned an invalid model catalog.".into())
 }
 
 #[tauri::command]
 fn emergency_stop(app: AppHandle) {
-    // Release the microphone immediately, then stop the brain.
-    voice::set_capture(&app, VoiceCmd::Stop);
+    // Release the microphone immediately (discard any partial utterance), then
+    // stop the brain.
+    voice::set_capture(&app, VoiceCmd::Cancel);
     let env = Envelope::new(
         MsgType::Stop,
         Payload::Stop(StopPayload {
@@ -262,6 +322,7 @@ fn emergency_stop(app: AppHandle) {
     );
     let _ = app.state::<BrainChannel>().send(env);
     let _ = app.emit("confirm-clear", ());
+    let _ = app.emit("overlay-clear", ());
     let _ = app.emit("status", "emergency stop");
 }
 
@@ -297,6 +358,12 @@ fn set_mode_from_menu(app: &AppHandle, guide: bool) {
     if let Ok(mut mode) = app.state::<ClientState>().mode.lock() {
         *mode = m;
     }
+    if let Ok(mut guard) = app.state::<SettingsState>().0.lock() {
+        if let Some(settings) = guard.as_mut() {
+            settings.mode = if guide { "guide".into() } else { "act".into() };
+            let _ = persist_settings(app, settings);
+        }
+    }
     let env = Envelope::new(
         MsgType::Status,
         Payload::Status(StatusPayload::Set(StatusSetPayload {
@@ -308,19 +375,26 @@ fn set_mode_from_menu(app: &AppHandle, guide: bool) {
 }
 
 fn main() {
+    // Keep a single Skyfall running: a second launch focuses the existing
+    // window and exits instead of failing on the tray/hotkey it cannot claim
+    // twice.
+    if !single_instance::claim() {
+        return;
+    }
     tauri::Builder::default()
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| match event.state() {
                     ShortcutState::Pressed => {
-                        // Push-to-talk: stream the mic to the brain.
+                        // Push-to-talk: record the mic locally for transcription.
                         voice::set_capture(app, VoiceCmd::Start);
                         let _ = app.emit("overlay-state", "listening");
                         let _ = app.emit("push-to-talk", shortcut.to_string());
                     }
                     ShortcutState::Released => {
+                        // Release transcribes the utterance and sends the
+                        // transcript + initial frame to the brain.
                         voice::set_capture(app, VoiceCmd::Stop);
-                        let _ = app.emit("overlay-state", "idle");
                         let _ = app.emit("push-to-talk-release", shortcut.to_string());
                     }
                 })
@@ -328,6 +402,7 @@ fn main() {
         )
         .manage(ClientState::default())
         .manage(BrainChannel::default())
+        .manage(brain_client::BrainProcess::default())
         .manage(VoiceHandle::default())
         .manage(TtsHandle::default())
         .manage(MuteFlag::default())
@@ -340,25 +415,32 @@ fn main() {
             get_settings,
             apply_settings,
             store_api_key,
-            list_provider_models
+            list_provider_models,
+            list_provider_model_options
         ])
         .setup(|app| {
-            if let Some(settings) = load_saved_settings(app.handle()) {
-                *app.state::<SettingsState>().0.lock().map_err(|_| "poisoned")? = Some(settings.clone());
-                *app.state::<ClientState>().mode.lock().map_err(|_| "poisoned")? =
-                    if settings.mode == "guide" { Mode::Guide } else { Mode::Act };
-                app.state::<MuteFlag>().set(settings.mute_voice);
-            }
+            let settings = load_saved_settings(app.handle()).unwrap_or_default();
+            *app.state::<SettingsState>().0.lock().map_err(|_| "poisoned")? = Some(settings.clone());
+            *app.state::<ClientState>().mode.lock().map_err(|_| "poisoned")? =
+                if settings.mode == "guide" { Mode::Guide } else { Mode::Act };
+            app.state::<MuteFlag>().set(settings.mute_voice);
 
-            let _overlay = overlay::create(app)?;
+            let _overlay = overlay::create(app)
+                .map_err(|error| std::io::Error::other(format!("could not create the click-through overlay: {error}")))?;
 
             // ---- tray ----
-            let act = MenuItem::with_id(app, "act", "Act mode", true, None::<&str>)?;
-            let guide = MenuItem::with_id(app, "guide", "Guide mode", true, None::<&str>)?;
-            let mute = MenuItem::with_id(app, "mute", "Mute spoken replies", true, None::<&str>)?;
-            let sep = PredefinedMenuItem::separator(app)?;
-            let quit = MenuItem::with_id(app, "quit", "Quit Skyfall", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&act, &guide, &mute, &sep, &quit])?;
+            let act = MenuItem::with_id(app, "act", "Act mode", true, None::<&str>)
+                .map_err(|error| std::io::Error::other(format!("could not create the tray menu: {error}")))?;
+            let guide = MenuItem::with_id(app, "guide", "Guide mode", true, None::<&str>)
+                .map_err(|error| std::io::Error::other(format!("could not create the tray menu: {error}")))?;
+            let mute = MenuItem::with_id(app, "mute", "Mute spoken replies", true, None::<&str>)
+                .map_err(|error| std::io::Error::other(format!("could not create the tray menu: {error}")))?;
+            let sep = PredefinedMenuItem::separator(app)
+                .map_err(|error| std::io::Error::other(format!("could not create the tray menu: {error}")))?;
+            let quit = MenuItem::with_id(app, "quit", "Quit Skyfall", true, None::<&str>)
+                .map_err(|error| std::io::Error::other(format!("could not create the tray menu: {error}")))?;
+            let menu = Menu::with_items(app, &[&act, &guide, &mute, &sep, &quit])
+                .map_err(|error| std::io::Error::other(format!("could not assemble the tray menu: {error}")))?;
 
             if let Some(icon) = app.default_window_icon().cloned() {
                 TrayIconBuilder::with_id("main-tray")
@@ -366,11 +448,20 @@ fn main() {
                     .menu(&menu)
                     .show_menu_on_left_click(true)
                     .on_menu_event(|app, event| match event.id.as_ref() {
-                        "quit" => app.exit(0),
+                        "quit" => {
+                            brain_client::kill_brain_now(app);
+                            app.exit(0);
+                        }
                         "act" => set_mode_from_menu(app, false),
                         "guide" => set_mode_from_menu(app, true),
                         "mute" => {
                             let muted = app.state::<MuteFlag>().toggle();
+                            if let Ok(mut guard) = app.state::<SettingsState>().0.lock() {
+                                if let Some(settings) = guard.as_mut() {
+                                    settings.mute_voice = muted;
+                                    let _ = persist_settings(app, settings);
+                                }
+                            }
                             let _ = app.emit(
                                 "status",
                                 if muted { "spoken replies muted" } else { "spoken replies on" },
@@ -378,11 +469,17 @@ fn main() {
                         }
                         _ => {}
                     })
-                    .build(app)?;
+                    .build(app)
+                    .map_err(|error| std::io::Error::other(format!("could not create the Skyfall tray icon: {error}")))?;
             }
 
             // ---- global hotkey: push-to-talk ----
-            app.global_shortcut().register("ctrl+alt+space")?;
+            // A hotkey conflict (another app owns it) must not take the whole
+            // agent down; the rest of Skyfall still works without push-to-talk.
+            if let Err(error) = app.global_shortcut().register("ctrl+alt+space") {
+                eprintln!("could not register Ctrl+Alt+Space: {error}");
+                let _ = app.emit("status", format!("push-to-talk unavailable: {error}"));
+            }
 
             // ---- voice threads (capture + TTS) ----
             voice::spawn_capture_thread(app.handle().clone());
@@ -398,6 +495,12 @@ fn main() {
 
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Skyfall");
+        .build(tauri::generate_context!())
+        .expect("error while building Skyfall")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                // Do not leave the Python brain sidecar running after exit.
+                brain_client::kill_brain_now(app);
+            }
+        });
 }

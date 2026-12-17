@@ -12,7 +12,7 @@ your machine.
 | Rust stable (MSVC) | `rustup default stable-x86_64-pc-windows-msvc` | `cargo --version` |
 | Python 3.12 | building the brain bundle | `python --version` |
 | WebView2 runtime | Tauri webview (preinstalled on Win11) | — |
-| whisper.cpp + `ggml-small.en.bin` | optional: offline voice input | see below |
+| whisper.cpp + `ggml-small.en.bin` | optional override only: voice input is built in | see below |
 
 ## 1. Install the brain
 
@@ -48,20 +48,42 @@ The shell spawns the brain (default command `skyfall-brain`, or set
 
 ## 4. Use it
 
-- Type a task in the window (voice input later) and press Send.
+- Type a task in the window and press Send, or hold `Ctrl+Alt+Space` and speak
+  (voice works out of the box with the built-in model; see below).
 - The **Settings** panel in the window: choose a provider, paste and save its
   key, load the models available to that key, and select a model. Keys stay in
   Windows Credential Manager.
 - Tray icon: switch Guide/Act, mute spoken replies, quit.
 - `Ctrl+Alt+Space` = push-to-talk. `Esc` twice = emergency stop.
 
-## Optional: offline voice
+## Voice input & output (zero setup)
 
-1. Download whisper.cpp release (`whisper-cli.exe`) and a model
-   (`ggml-small.en.bin`) from its GitHub releases.
-2. Put them somewhere stable and point Skyfall at them (Settings UI lands in a
-   later build; for now `WhisperCliTranscriber::new(exe, model)` in
-   `app-tauri`'s voice path).
+Nothing to install or configure. `skyfall-app.exe` embeds an offline voice
+pipeline:
+
+1. **Capture**: WASAPI microphone capture (shared mode, any mix format
+   downmixed to 16 kHz mono s16le).
+2. **Denoise**: pure-Rust RNNoise (`nnnoiseless`), in-process, no DLLs.
+3. **Voice gate**: pure-Rust RNN VAD (`earshot`) rejects silence, taps and
+   clicks before transcription.
+4. **Speech-to-text**: Whisper `tiny.en` (Q8_0 GGUF, ~42 MB) compiled into the
+   exe and run by the pure-Rust `candle` runtime on CPU. No Python venv, no
+   `whisper-cli.exe`, no model files on disk, no network.
+5. **Speech output**: Windows built-in SAPI voice (already part of Windows).
+   Spoken replies are muted by default; enable them from the tray
+   ("Mute spoken replies" checkbox) or the Mute spoken replies switch in
+   Settings. They respect the mute toggle immediately.
+
+Hold `Ctrl+Alt+Space`, speak, and release. The status line shows
+`listening…` → `transcribing speech…` → `heard: …`. Silence or too-short taps
+show `no speech detected`. `Esc` twice cancels capture and stops everything.
+
+**Optional override**: if you already use whisper.cpp, you can point
+*Whisper executable* and *Whisper model* in **Provider & preferences** at
+`whisper-cli.exe` and a ggml model (or set `SKYFALL_WHISPER_EXE` /
+`SKYFALL_WHISPER_MODEL`). Both files must exist; otherwise Skyfall simply uses
+the built-in model. The first transcription loads the embedded model
+(one-time pause of a second or two), then reuses it.
 
 ## Troubleshooting
 

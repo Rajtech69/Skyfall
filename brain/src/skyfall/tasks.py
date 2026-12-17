@@ -29,6 +29,10 @@ from .safety import GateContext, SafetyClass, SafetyGate, Verdict
 #: (message type, payload) pairs, ready for protocol.build().
 Out = tuple[str, dict[str, Any]]
 
+#: How many times the planner may re-ask the model on the same frame after a
+#: refused/blocked/denied decision before giving up on the task.
+MAX_REPLAN_ATTEMPTS = 3
+
 
 @dataclass(slots=True)
 class PlannerConfig:
@@ -131,6 +135,7 @@ class TaskRunner:
         self._awaiting_result = False
         self._pending: _PendingConfirm | None = None
         self._unchanged = 0
+        self._in_flight_action: dict[str, Any] | None = None
 
     # ---------- lifecycle ----------
 
@@ -154,6 +159,7 @@ class TaskRunner:
         self._awaiting_result = False
         self._pending = None
         self._unchanged = 0
+        self._in_flight_action = None
         return [("status", {"state": "thinking", "detail": task[:120]})]
 
     def stop(self, reason: str, detail: str | None = None) -> list[Out]:
@@ -161,10 +167,12 @@ class TaskRunner:
         self.stopped = True
         self._awaiting_result = False
         self._pending = None
+        self._in_flight_action = None
         payload: dict[str, Any] = {"reason": reason}
         if detail:
-            payload["detail"] = detail
-        return [("stop", payload), ("status", {"state": "stopped", "detail": reason})]
+            payload["detail"] = detail[:300]
+        state = "done" if reason == "task_done" else "stopped"
+        return [("stop", payload), ("status", {"state": state, "detail": reason})]
 
     # ---------- limits ----------
 
@@ -197,22 +205,44 @@ class TaskRunner:
             return []
         if self._pending is not None:
             return []  # waiting for the user's confirmation
+        return await self._decide_loop(frame)
 
-        ctx = TaskContext(
-            task=self.task or "",
-            frame=frame,
-            history=self.history,
-            plan=self.plan,
-            step=self.step,
-            max_steps=self.config.max_steps,
-        )
-        try:
-            decision = await self.provider.decide(ctx)
-        except ProviderError as exc:
-            return [("error", {"code": "provider_error", "message": str(exc), "retryable": exc.retryable})]
-        return self._apply_decision(decision, frame)
+    async def _decide_loop(self, frame: dict[str, Any]) -> list[Out]:
+        """Ask the model for a decision, re-asking on the same frame if the
+        proposed action is refused (blocked, guide-mode, denied) so the task
+        never stalls waiting for a frame the client will not send."""
+        out: list[Out] = []
+        attempts = 0
+        while True:
+            limits = self._check_limits()
+            if limits:
+                out.extend(limits)
+                return out
+            ctx = TaskContext(
+                task=self.task or "",
+                frame=frame,
+                history=self.history,
+                plan=self.plan,
+                step=self.step,
+                max_steps=self.config.max_steps,
+            )
+            try:
+                decision = await self.provider.decide(ctx)
+            except ProviderError as exc:
+                out.append(
+                    ("error", {"code": "provider_error", "message": str(exc)[:500], "retryable": exc.retryable})
+                )
+                return out
+            result, replan = self._apply_decision(decision, frame)
+            out.extend(result)
+            if not replan:
+                return out
+            attempts += 1
+            if attempts >= MAX_REPLAN_ATTEMPTS:
+                out.extend(self.stop("error", "planner could not choose an allowed action"))
+                return out
 
-    def _apply_decision(self, decision: Decision, frame: dict[str, Any]) -> list[Out]:
+    def _apply_decision(self, decision: Decision, frame: dict[str, Any]) -> tuple[list[Out], bool]:
         out: list[Out] = []
         if decision.plan is not None:
             self.plan = decision.plan
@@ -221,7 +251,7 @@ class TaskRunner:
             )
         if decision.done or decision.action is None:
             out.extend(self.stop("task_done", decision.explanation[:200]))
-            return out
+            return out, False
 
         action = decision.action
         verdict = self.gate.classify(action, context_from_frame(frame))
@@ -233,7 +263,8 @@ class TaskRunner:
             self.history.append(
                 HistoryEntry(action=action, ok=False, detail="guide mode: input actions are not allowed")
             )
-            return [("status", {"state": "thinking", "detail": "Guide mode: only pointing and highlights."})]
+            out.append(("status", {"state": "thinking", "detail": "Guide mode: only pointing and highlights."}))
+            return out, True
 
         if verdict.cls is SafetyClass.BLOCKED:
             self.history.append(
@@ -248,7 +279,7 @@ class TaskRunner:
                     },
                 )
             )
-            return out
+            return out, True
 
         if verdict.cls is SafetyClass.NEEDS_CONFIRMATION:
             confirm_id = str(uuid.uuid4())
@@ -273,8 +304,9 @@ class TaskRunner:
                 )
             )
             out.append(("status", {"state": "waiting_confirm", "detail": verdict.category}))
-            return out
+            return out, False
 
+        self._in_flight_action = action
         out.append(self._action_request(frame_id, action, verdict, decision.explanation, decision.say))
         self._awaiting_result = True
         self._action_sent_at = self._clock()
@@ -288,7 +320,7 @@ class TaskRunner:
                 },
             )
         )
-        return out
+        return out, False
 
     def _action_request(
         self,
@@ -315,6 +347,8 @@ class TaskRunner:
         self._awaiting_result = False
         self._action_sent_at = None
         self.step += 1
+        executed_action = self._in_flight_action or {}
+        self._in_flight_action = None
         ok = bool(result.get("ok"))
         screen_changed = result.get("screen_changed")
         detail = ""
@@ -322,7 +356,7 @@ class TaskRunner:
             detail = str(result["error"].get("message", ""))[:200]
         self.history.append(
             HistoryEntry(
-                action=self.history[-1].action if self.history else {},
+                action=executed_action,
                 ok=ok,
                 detail=detail,
                 screen_changed=screen_changed if isinstance(screen_changed, bool) else None,
@@ -338,10 +372,11 @@ class TaskRunner:
         if out:
             return out
         if not ok:
-            return [("status", {"state": "thinking", "detail": f"action failed: {detail or 'unknown'}"})]
+            message = f"action failed: {detail or 'unknown'}"[:200]
+            return [("status", {"state": "thinking", "detail": message})]
         return [("status", {"state": "thinking", "detail": "observing the result"})]
 
-    def on_confirm_response(self, confirm_id: str, decision: str) -> list[Out]:
+    async def on_confirm_response(self, confirm_id: str, decision: str) -> list[Out]:
         """The user approved, denied, or aborted a pending confirmation."""
         if not self.active or self._pending is None:
             return [("error", {"code": "unsupported", "message": "no confirmation is pending", "retryable": False})]
@@ -354,10 +389,14 @@ class TaskRunner:
             return self.stop("user_stop", "user aborted the task")
         if decision == "deny":
             self.history.append(HistoryEntry(action=pending.action, ok=False, detail="user denied the action"))
-            return [("status", {"state": "thinking", "detail": "Denied. Finding another way."})]
+            out: list[Out] = [("status", {"state": "thinking", "detail": "Denied. Finding another way."})]
+            if self.latest_frame is not None:
+                out.extend(await self._decide_loop(self.latest_frame))
+            return out
         # approve
         confirmed = Verdict(SafetyClass.CONFIRMED, pending.verdict.category, pending.verdict.rule_ids)
         frame_id = (self.latest_frame or {}).get("frame_id", str(uuid.uuid4()))
+        self._in_flight_action = pending.action
         out = [self._action_request(frame_id, pending.action, confirmed, pending.explanation, pending.say)]
         self._awaiting_result = True
         self._action_sent_at = self._clock()

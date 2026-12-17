@@ -86,7 +86,7 @@ class BrainSession:
                     outs = self.runner.on_action_result(payload)
             case "confirm_response":
                 if self.runner is not None:
-                    outs = self.runner.on_confirm_response(payload["confirm_id"], payload["decision"])
+                    outs = await self.runner.on_confirm_response(payload["confirm_id"], payload["decision"])
             case "stop":
                 outs = self._on_stop(payload.get("reason", "user_stop"), payload.get("detail"))
             case "status":
@@ -102,6 +102,9 @@ class BrainSession:
     # ---------- task lifecycle ----------
 
     def _start_task(self, task_text: str) -> list[tuple[str, dict[str, Any]]]:
+        text = task_text.strip()
+        if not text:
+            return [("status", {"state": "idle", "detail": "no speech detected"})]
         outs: list[tuple[str, dict[str, Any]]] = []
         if self.runner is not None and self.runner.active:
             # A new spoken task supersedes the running one.
@@ -112,7 +115,7 @@ class BrainSession:
             self.config,
             mode=self.mode,
         )
-        return outs + self.runner.start(task_text)
+        return outs + self.runner.start(text)
 
     def _on_stop(self, reason: str, detail: str | None) -> list[tuple[str, dict[str, Any]]]:
         if self.runner is None or not self.runner.active:
@@ -149,9 +152,11 @@ class BrainSession:
                     return [("error", {"code": "unsupported", "message": str(exc), "retryable": False})]
                 self.provider_name = name
                 self.model = model or getattr(self.provider, "model", None) or self.model
+                if self.runner is not None:
+                    self.runner.provider = self.provider
                 notes.append(f"provider {name}/{self.model}")
         summary = "settings updated: " + ", ".join(notes) if notes else "settings updated"
-        return [("status", {"state": "idle", "detail": summary})]
+        return [("status", {"state": "idle", "detail": summary[:200]})]
 
 
 async def serve(settings: Settings | None = None) -> None:

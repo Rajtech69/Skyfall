@@ -3,10 +3,20 @@ name = "skyfall-audio"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Microphone capture (WASAPI) and speech-to-text plumbing for Skyfall."
+description = "Microphone capture (WASAPI), noise suppression, VAD and speech-to-text for Skyfall."
 
 [dependencies]
 thiserror = { workspace = true }
+serde_json = { workspace = true }
+# Pure-Rust RNNoise derivative: no C/C++ build scripts, no DLLs.
+nnnoiseless = { version = "=0.5.2", default-features = false }
+# Pure-Rust RNN voice activity detector (16 kHz, 16 ms frames).
+earshot = "=2.0.0"
+# Pure-Rust ML runtime + Whisper implementation (quantized GGUF on CPU).
+candle-core = "=0.11.1"
+candle-transformers = "=0.11.1"
+# BPE tokenizer reader for the embedded Whisper tokenizer.json.
+tokenizers = { version = "=1.0.0", default-features = false, features = ["bpe", "convert", "regex"] }
 windows = { workspace = true, features = [
     "Win32_Foundation",
     "Win32_Media_Audio",

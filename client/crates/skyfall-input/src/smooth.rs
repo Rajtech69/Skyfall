@@ -119,7 +119,7 @@ mod tests {
         // With smoothstep the first step moves less than the middle step.
         let path = SmoothPath::new(p(0, 0), p(1000, 0));
         let pts = path.points();
-        let first = pts[0].x - 0;
+        let first = pts[0].x;
         let mid = pts[pts.len() / 2].x - pts[pts.len() / 2 - 1].x;
         assert!(first < mid, "first step {first} should be smaller than mid step {mid}");
     }

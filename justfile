@@ -41,3 +41,7 @@ build:
 
 package:
 	pwsh installer/package.ps1
+
+# Build the standalone setup EXE with NSIS (no Tauri CLI needed)
+setup:
+	pwsh installer/build-setup.ps1

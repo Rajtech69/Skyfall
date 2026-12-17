@@ -1,8 +1,10 @@
 //! Text-to-speech through the built-in Windows voices (SAPI / ISpVoice).
 //!
-//! Optional and off by default. The caller owns the thread: create, use and
-//! drop `SapiTts` on the same worker thread (COM apartment affinity), which
-//! the app does by running TTS on a dedicated thread.
+//! No extra speech pack or download is required on Windows: SAPI ships with
+//! the OS. Spoken replies stay muted until the user enables them. The caller
+//! owns the thread: create, use and drop `SapiTts` on the same worker thread
+//! (COM apartment affinity), which the app does by running TTS on a dedicated
+//! thread.
 
 use windows::core::HSTRING;
 use windows::Win32::Media::Speech::{ISpVoice, SpVoice, SPF_DEFAULT, SPF_PURGEBEFORESPEAK};

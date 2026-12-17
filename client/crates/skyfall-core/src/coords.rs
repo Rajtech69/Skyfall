@@ -111,10 +111,10 @@ pub fn virtual_to_image(p: VirtualPoint, frame: &FrameMeta) -> Result<ImagePoint
 }
 
 /// Find the monitor containing a virtual-screen point.
-pub fn monitor_at<'a>(
+pub fn monitor_at(
     p: VirtualPoint,
-    displays: &'a [DisplayInfo],
-) -> Result<&'a DisplayInfo, ConversionError> {
+    displays: &[DisplayInfo],
+) -> Result<&DisplayInfo, ConversionError> {
     if displays.is_empty() {
         return Err(ConversionError::NoDisplays);
     }
