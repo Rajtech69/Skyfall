@@ -13,13 +13,13 @@
   <img src="https://img.shields.io/badge/client-Rust%20%2B%20Tauri%202-5cc8ff" alt="Rust + Tauri 2">
 </p>
 
-<p align="center"><b>The open-source Windows-native alternative to Freefall. Talk or type, it clicks.</b></p>
+<p align="center"><b>The open-source, Windows-native alternative to OpenAI Skydive. Talk or type, it clicks.</b></p>
 
 <p align="center">
   <img src="assets/skyfall-hero.gif" alt="Skyfall in motion: you say what you want, Skyfall reads the screen, checks the next action and the overlay cursor falls onto Search and clicks it." width="420">
 </p>
 
-Skyfall is a voice and screen agent for Windows 10 and 11, and the Windows-native counterpart of [Freefall](https://github.com/walidboulanouar/freefall) (macOS-only). You speak or type a task; Skyfall captures the screen, asks a vision-capable model for **one action at a time**, shows it on a click-through overlay, executes it through a safety gate, re-captures the screen, and repeats until the task is done or stopped. It works with Gemini, OpenAI, Anthropic, OpenRouter, Groq, or a model on your own machine through Ollama or LM Studio.
+Skyfall is an open-source voice and screen agent for Windows 10 and 11 — a Windows-native alternative to [OpenAI's Skydive](https://openai.com/index/meet-skydive/), which launched as a macOS desktop app, and the Windows counterpart of [Freefall](https://github.com/walidboulanouar/freefall) (also macOS-only). You speak or type a task; Skyfall captures the screen, asks a vision-capable model for **one action at a time**, shows it on a click-through overlay, executes it through a safety gate, re-captures the screen, and repeats until the task is done or stopped. It works with Gemini, OpenAI, Anthropic, OpenRouter, Groq, or a model on your own machine through Ollama or LM Studio. Skyfall is an independent MIT project, not affiliated with OpenAI or Freefall.
 
 ## Install
 
@@ -398,7 +398,7 @@ Full rules and threat model: [docs/SAFETY.md](docs/SAFETY.md). Report vulnerabil
 
 **Do I need whisper.cpp?** No. Speech-to-text is built into the app. The two Whisper fields in Settings are an optional override for your own `whisper-cli.exe` and ggml model; both files must exist, otherwise the embedded model is used automatically.
 
-**Is Skyfall the same as Freefall?** No. Skyfall is an independent MIT project and the Windows-native counterpart of [Freefall](https://github.com/walidboulanouar/freefall), which is macOS-only. Skyfall has its own protocol v1, Rust + Tauri 2 client, Python 3.12 brain, cursor pack and embedded offline voice stack.
+**How does Skyfall relate to OpenAI Skydive and Freefall?** They are separate projects. OpenAI's Skydive and Freefall are both macOS-only; Skydive is OpenAI's hosted desktop agent and Freefall is an open-source macOS agent. Skyfall is an independent, MIT-licensed, Windows-native project and is not affiliated with OpenAI or Freefall. Unlike Skydive's hosted model and live video feed, Skyfall runs a local loopback brain that asks a provider you choose for one gated action per screenshot, supports local models through Ollama or LM Studio, and keeps its protocol, safety gate and cursor pack open source. It has its own protocol v1, Rust + Tauri 2 client, Python 3.12 brain and embedded offline voice stack.
 
 **The app says it can't start the brain.** Release installers bundle the brain. A source build needs the `brain\.venv` and either `skyfall-brain` on `PATH` or `SKYFALL_BRAIN_CMD` set; see [docs/RUNNING.md](docs/RUNNING.md).
 
