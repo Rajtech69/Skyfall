@@ -108,7 +108,7 @@ class OpenRouterProvider(OpenAICompatibleProvider):
     name = "openrouter"
     base_url = OPENROUTER_BASE
     key_name = "openrouter"
-    default_model = "google/gemini-2.5-flash"
+    default_model = "deepseek/deepseek-v4.1-flash-1214"
 
 
 class GroqProvider(OpenAICompatibleProvider):

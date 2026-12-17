@@ -27,7 +27,10 @@ def _extract_models(provider: str, body: dict[str, Any]) -> list[str]:
     for entry in entries:
         if not isinstance(entry, dict):
             continue
-        name = entry.get("name") or entry.get("id")
+        # OpenAI-compatible catalogs include a human-readable `name` and the
+        # exact request token in `id`. The planner must send the latter.
+        key_order = ("name", "id") if provider == "gemini" else ("id", "name")
+        name = entry.get(key_order[0]) or entry.get(key_order[1])
         if isinstance(name, str) and name:
             names.add(name.removeprefix("models/"))
     return sorted(names, key=str.casefold)
