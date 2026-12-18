@@ -23,24 +23,17 @@ Skyfall is an open-source voice and screen agent for Windows 10 and 11 — a Win
 
 ## Install
 
-Windows 10 or 11, x64. There is no published release download yet: CI builds the installers on Windows runners.
+Windows 10 or 11, x64. The easiest option is the per-user setup installer; it includes the app and its brain runtime and does not need an administrator prompt.
 
 <p align="center">
-  <a href="https://github.com/Rajtech69/Skyfall/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/Get%20the%20installer-GitHub%20Actions-24292f?style=for-the-badge&logo=githubactions&logoColor=white" alt="Get the Skyfall installer from GitHub Actions"></a>
+  <a href="https://github.com/Rajtech69/Skyfall/releases/download/v0.1.0/Skyfall-Setup-0.1.0.exe"><img src="https://img.shields.io/badge/Download-Skyfall%20for%20Windows-2563eb?style=for-the-badge&logo=windows&logoColor=white" alt="Download the Skyfall Windows installer"></a>
 </p>
 
-Open **Actions → CI → Run workflow**, wait for the green run, and download the `skyfall-windows-installers` artifact:
+1. Download and open [`Skyfall-Setup-0.1.0.exe`](https://github.com/Rajtech69/Skyfall/releases/download/v0.1.0/Skyfall-Setup-0.1.0.exe).
+2. Follow the installer prompts, then launch **Skyfall** from the Start menu.
+3. Add an API key for your chosen provider in Settings before starting a task.
 
-- `Skyfall_0.1.0_x64_en-US.msi` — WiX installer, per-user into `%LOCALAPPDATA%\Skyfall`, no admin prompt.
-- `Skyfall_0.1.0_x64-setup.exe` — NSIS setup.
-
-Both bundle a self-contained brain executable, so a normal install needs no Python and no `SKYFALL_BRAIN_CMD`. Launch Skyfall from the Start menu.
-
-From a checkout, `install.bat` (or `install.ps1`) finds the MSI next to the script, downloads the latest CI artifact with the GitHub CLI (`gh`) if there is no local one, installs it, sets up `brain\.venv`, and offers to store your API key:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File install.ps1
-```
+The installer includes the brain runtime, so you do not need to install Python or use the GitHub Actions page. [Browse all releases](https://github.com/Rajtech69/Skyfall/releases) for the portable ZIP and other downloads.
 
 From source (needs Python 3.12, Rust stable for `x86_64-pc-windows-msvc`, Visual Studio Build Tools with the C++ workload, and the WebView2 runtime):
 
