@@ -13,7 +13,7 @@ from ..credentials import get_api_key
 from .base import Decision, ProviderError, TaskContext, parse_decision
 
 API_BASE = "https://generativelanguage.googleapis.com/v1beta"
-DEFAULT_MODEL = "gemini-3.8-flash"
+DEFAULT_MODEL = "gemini-2.5-flash"
 
 #: Hard cap on what we echo from the UIA tree into the prompt.
 MAX_UIA_CHARS = 4000
@@ -31,11 +31,14 @@ Rules, in order of importance:
    prompts. If the task requires that, stop and explain what the user must do.
 3. Reply with exactly one JSON object and nothing else:
    {"explanation": "<one short sentence>",
-    "say": "<optional reply to the user or null>",
+    "say": "<optional spoken reply to the user or null>",
     "done": false,
     "plan": [{"id": "s1", "title": "...", "status": "pending|active|done|failed|skipped"}],
     "action": {"kind": "...", ...}}
-   When the task is complete set "done": true and "action": null.
+   `say` is spoken aloud by text-to-speech. Use it for answers, questions,
+   progress updates and the final reply; set it to null only when there is
+   nothing useful to say. When the task is complete set "done": true,
+   "action": null and put your final reply to the user in `say`.
 4. Coordinates are pixels in the screenshot image you were given, origin at its
    top-left. Never invent coordinates outside the image.
 5. One action per reply. After each action you will see a fresh screenshot.
@@ -115,14 +118,21 @@ def build_request_body(ctx: TaskContext, *, model: str = DEFAULT_MODEL) -> dict[
         {"inline_data": {"mime_type": mime, "data": image.get("data_b64", "")}},
         {"text": build_prompt(ctx)},
     ]
+    generation: dict[str, Any] = {
+        "temperature": 0.2,
+        "maxOutputTokens": 1024,
+        "responseMimeType": "application/json",
+    }
+    # Gemini 3.x and 2.5 Flash reason before answering unless told not to.
+    # That "thinking" is what turns a 3-second decision into a 60-100 second
+    # wait. The agent picks one click at a time, so the extra reasoning buys
+    # nothing and costs latency; switch it off for these fast model families.
+    if model.startswith("gemini-3") or model.startswith("gemini-2.5-flash"):
+        generation["thinkingConfig"] = {"thinkingBudget": 0}
     return {
         "system_instruction": {"parts": [{"text": SYSTEM_RULES}]},
         "contents": [{"role": "user", "parts": parts}],
-        "generationConfig": {
-            "temperature": 0.2,
-            "maxOutputTokens": 1024,
-            "responseMimeType": "application/json",
-        },
+        "generationConfig": generation,
     }
 
 
@@ -150,9 +160,17 @@ class GeminiProvider:
     name = "gemini"
     vision = True
 
-    def __init__(self, model: str = DEFAULT_MODEL, api_key: str | None = None) -> None:
+    def __init__(
+        self,
+        model: str = DEFAULT_MODEL,
+        api_key: str | None = None,
+        timeout: float = 60.0,
+    ) -> None:
         self.model = model
         self._api_key = api_key
+        #: Per-request HTTP budget. The fallback wrapper lowers this for fast
+        #: models and raises it for thinking models.
+        self.timeout = timeout
 
     def _key(self) -> str:
         key = self._api_key or get_api_key("gemini")
@@ -169,7 +187,7 @@ class GeminiProvider:
         url = f"{API_BASE}/models/{self.model}:generateContent"
         body = build_request_body(ctx, model=self.model)
         try:
-            async with httpx.AsyncClient(timeout=60.0) as client:
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
                 resp = await client.post(
                     url,
                     json=body,

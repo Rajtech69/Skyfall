@@ -1293,6 +1293,14 @@
           "minimum": 1000,
           "maximum": 120000,
           "description": "Dialog auto-denies after this long."
+        },
+        "say": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000,
+          "description": "Optional spoken/written reply when asking for confirmation."
         }
       }
     },
@@ -1477,6 +1485,14 @@
             "null"
           ],
           "maxLength": 300
+        },
+        "say": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000,
+          "description": "Optional spoken/written reply when the task finishes."
         }
       }
     }

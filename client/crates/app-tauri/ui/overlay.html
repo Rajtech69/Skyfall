@@ -5,14 +5,21 @@
     <style>
       html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
       #stage { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+      #cursor-wrap {
+        display: none; position: absolute; left: 0; top: 0; pointer-events: none;
+        will-change: left, top, transform;
+      }
       #cursor {
-        display: none; position: absolute; width: 128px; height: 128px;
-        border: 0; background: transparent; overflow: hidden;
-        pointer-events: none; transform: scale(.32); transform-origin: 0 0;
-        transition: left .18s cubic-bezier(.2,.75,.2,1), top .18s cubic-bezier(.2,.75,.2,1);
-        scrollbar-width: none;
+        display: block; border: 0; background: transparent; overflow: hidden;
+        pointer-events: none; transform-origin: 0 0; scrollbar-width: none;
       }
       #cursor::-webkit-scrollbar { display: none; }
+      #cursor-wrap.pressing { animation: press .24s cubic-bezier(.2,.8,.2,1); }
+      @keyframes press {
+        0% { transform: translateY(0) scale(1); }
+        35% { transform: translateY(1.5px) scale(.88); }
+        100% { transform: translateY(0) scale(1); }
+      }
       .box {
         position: absolute; border: 2px solid #5CC8FF; border-radius: 4px;
         box-shadow: 0 0 10px #5CC8FF88; pointer-events: none;
@@ -22,19 +29,50 @@
         background: #070B1Fee; color: #e8eaed; border: 1px solid #1d2a4a;
         border-radius: 8px; font: 12px "Segoe UI", sans-serif; pointer-events: none;
       }
+      .hover-ring {
+        display: none; position: absolute; width: 34px; height: 34px;
+        margin: -17px 0 0 -17px; border-radius: 50%;
+        border: 2px solid #5CC8FF;
+        box-shadow: 0 0 12px #5CC8FF88, inset 0 0 8px #5CC8FF44;
+        animation: ringPulse .9s ease-out infinite; pointer-events: none;
+      }
+      @keyframes ringPulse {
+        0% { transform: scale(.55); opacity: .95; }
+        70% { transform: scale(1.1); opacity: .4; }
+        100% { transform: scale(1.3); opacity: 0; }
+      }
+      .ripple {
+        position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px;
+        border-radius: 50%; border: 2px solid #fff;
+        background: rgba(92, 200, 255, .28); box-shadow: 0 0 14px #5CC8FF;
+        animation: ripple .44s ease-out forwards; pointer-events: none;
+      }
+      .ripple.secondary {
+        border-color: #FFC857; background: rgba(255, 200, 87, .24);
+        box-shadow: 0 0 14px #FFC857;
+      }
+      @keyframes ripple {
+        0% { transform: scale(.4); opacity: 1; }
+        100% { transform: scale(2.8); opacity: 0; }
+      }
     </style>
   </head>
   <body>
     <div id="stage">
-      <iframe id="cursor" src="cursor-pack/cursors/cursor-idle.html" width="128" height="128" scrolling="no"
-              title="Skyfall cursor" sandbox="allow-same-origin"></iframe>
+      <div id="cursor-wrap">
+        <iframe id="cursor" src="cursor-pack/cursors/cursor-idle.html" width="128" height="128" scrolling="no"
+                title="Skyfall cursor" sandbox="allow-same-origin"></iframe>
+      </div>
+      <div class="hover-ring" id="hover-ring"></div>
       <div class="bubble" id="bubble" style="left: 24px; top: 24px; display: none"></div>
     </div>
     <script>
       const tauri = window.__TAURI__;
+      const stage = document.getElementById("stage");
+      const wrap = document.getElementById("cursor-wrap");
       const cursor = document.getElementById("cursor");
       const bubble = document.getElementById("bubble");
-      const stage = document.getElementById("stage");
+      const hoverRing = document.getElementById("hover-ring");
 
       // Natural size of each animation (see manifest.json in cursor-pack).
       const SIZES = {
@@ -48,55 +86,142 @@
         "fall-to-target": [420, 300],
       };
       const POINTER_HOTSPOT = { x: 20, y: 12 };
+      const FOLLOW_TRANSITION = "left .05s linear, top .05s linear";
+      const GLIDE_TRANSITION = "left .18s cubic-bezier(.2,.75,.2,1), top .18s cubic-bezier(.2,.75,.2,1)";
 
       let state = "idle";
+      // The companion cursor follows the real pointer while idle (and after
+      // each action) and glides to the agent's target while it is acting.
+      let mode = "follow";
+      let userPos = null;
       let last = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+      let releaseTimer = null;
 
       function scaleFor(next) {
         const [w] = SIZES[next];
         return w > 200 ? 0.16 : 0.32;
       }
 
+      function anchorFor(next) {
+        const [w, h] = SIZES[next];
+        if (w > 200) return { x: w / 2, y: h / 2 };
+        return POINTER_HOTSPOT;
+      }
+
+      function applyPlace(x, y, animate) {
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        last = { x, y };
+        const scale = scaleFor(state);
+        const anchor = anchorFor(state);
+        wrap.style.transition = animate ? GLIDE_TRANSITION : FOLLOW_TRANSITION;
+        wrap.style.left = `${x - anchor.x * scale}px`;
+        wrap.style.top = `${y - anchor.y * scale}px`;
+        wrap.style.transformOrigin = `${anchor.x * scale}px ${anchor.y * scale}px`;
+        wrap.style.display = "block";
+      }
+
+      function clearRelease() {
+        if (releaseTimer) {
+          clearTimeout(releaseTimer);
+          releaseTimer = null;
+        }
+      }
+
+      function hideHover() {
+        hoverRing.style.display = "none";
+      }
+
+      function resumeFollow(animate) {
+        clearRelease();
+        hideHover();
+        mode = "follow";
+        if (userPos) applyPlace(userPos.x, userPos.y, animate);
+      }
+
+      function scheduleRelease(ms) {
+        clearRelease();
+        releaseTimer = setTimeout(() => {
+          releaseTimer = null;
+          if (mode !== "target") return;
+          hoverRing.style.display = "none";
+          mode = "follow";
+          if (userPos) applyPlace(userPos.x, userPos.y, true);
+        }, ms);
+      }
+
+      function follow(x, y) {
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        userPos = { x, y };
+        if (mode === "follow") applyPlace(x, y, false);
+      }
+
+      function focusTarget(x, y) {
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        mode = "target";
+        applyPlace(x, y, true);
+        hoverRing.style.left = `${x}px`;
+        hoverRing.style.top = `${y}px`;
+        hoverRing.style.display = "block";
+        // Fallback for actions that have no click pulse: linger on the
+        // target briefly, then rejoin the real pointer.
+        scheduleRelease(1400);
+      }
+
       function setState(next) {
         if (!SIZES[next] || next === state) return;
         state = next;
         const [w, h] = SIZES[next];
+        const scale = scaleFor(state);
         cursor.src = `cursor-pack/cursors/cursor-${next}.html`;
         cursor.width = w;
         cursor.height = h;
         cursor.style.width = `${w}px`;
         cursor.style.height = `${h}px`;
-        cursor.style.transform = `scale(${scaleFor(next)})`;
-        // Show the animated cursor for active states (listening, thinking,
-        // working, paused, done, error) even before a target point exists.
-        if (next !== "idle") place(last.x, last.y);
+        cursor.style.transform = `scale(${scale})`;
+        wrap.style.width = `${w * scale}px`;
+        wrap.style.height = `${h * scale}px`;
+        // Listening/idle mean the agent is not acting: follow the user again.
+        if (next === "idle" || next === "listening") {
+          mode = "follow";
+          clearRelease();
+          hideHover();
+        }
+        if (userPos) {
+          applyPlace(mode === "follow" ? userPos.x : last.x, mode === "follow" ? userPos.y : last.y, false);
+        } else if (next !== "idle") {
+          applyPlace(last.x, last.y, false);
+        }
       }
 
-      function place(x, y) {
-        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-        last = { x, y };
-        const [w, h] = SIZES[state];
-        const scale = scaleFor(state);
-        const scene = w > 200;
-        const anchorX = scene ? w / 2 : POINTER_HOTSPOT.x;
-        const anchorY = scene ? h / 2 : POINTER_HOTSPOT.y;
-        cursor.style.left = `${x - anchorX * scale}px`;
-        cursor.style.top = `${y - anchorY * scale}px`;
-        cursor.style.display = "block";
+      function showRipple(x, y, secondary) {
+        const ring = document.createElement("div");
+        ring.className = secondary ? "ripple secondary" : "ripple";
+        ring.style.left = `${x}px`;
+        ring.style.top = `${y}px`;
+        stage.appendChild(ring);
+        ring.addEventListener("animationend", () => ring.remove(), { once: true });
+        setTimeout(() => ring.remove(), 700);
       }
 
+      // The overlay itself is click-through; the Rust thread polls the real
+      // pointer and streams its position here so the cursor tracks it.
+      tauri.event.listen("overlay-cursor", (e) => follow(e.payload.x, e.payload.y));
       tauri.event.listen("overlay-state", (e) => setState(e.payload));
 
       tauri.event.listen("overlay-update", (e) => {
         const p = e.payload;
-        place(p.x, p.y);
+        if (p.x !== undefined && p.y !== undefined) {
+          const alreadyThere = mode === "target" && Math.abs(p.x - last.x) < 1 && Math.abs(p.y - last.y) < 1;
+          if (!alreadyThere) focusTarget(p.x, p.y);
+          else scheduleRelease(1400);
+        }
         if (p.explanation) {
+          const bx = p.x ?? last.x;
+          const by = p.y ?? last.y;
           bubble.style.display = "block";
           bubble.textContent = p.explanation;
-          if (p.x !== undefined) {
-            bubble.style.left = `${Math.max(4, Math.min(p.x + 18, window.innerWidth - 360))}px`;
-            bubble.style.top = `${Math.max(p.y - 46, 4)}px`;
-          }
+          bubble.style.left = `${Math.max(4, Math.min(bx + 18, window.innerWidth - 360))}px`;
+          bubble.style.top = `${Math.max(4, by - 46)}px`;
         }
         document.querySelectorAll(".box").forEach((n) => n.remove());
         for (const b of p.boxes || []) {
@@ -107,11 +232,26 @@
         }
       });
 
+      tauri.event.listen("overlay-click", (e) => {
+        const p = e.payload || {};
+        const x = Number.isFinite(p.x) ? p.x : last.x;
+        const y = Number.isFinite(p.y) ? p.y : last.y;
+        hideHover();
+        const count = Math.max(1, Math.min(2, Number(p.clicks) || 1));
+        for (let i = 0; i < count; i += 1) showRipple(x, y, i > 0 || p.button === "right");
+        wrap.classList.remove("pressing");
+        void wrap.offsetWidth;
+        wrap.classList.add("pressing");
+        setTimeout(() => wrap.classList.remove("pressing"), 280);
+        // Keep the cursor on the target through the press, then follow.
+        if (mode === "target") scheduleRelease(520);
+      });
+
       tauri.event.listen("overlay-clear", () => {
         bubble.style.display = "none";
         document.querySelectorAll(".box").forEach((n) => n.remove());
         setState("idle");
-        cursor.style.display = "none";
+        resumeFollow(true);
       });
     </script>
   </body>

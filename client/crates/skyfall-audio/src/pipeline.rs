@@ -5,7 +5,7 @@
 //!
 //! Everything here operates on PCM s16le / 16 kHz / mono and is pure and
 //! unit-tested; `wasapi.rs` runs captured packets through [`Denoiser`], and the
-//! app's push-to-talk loop buffers through [`SpeechGate`].
+//! app's tap-to-listen loop buffers through [`SpeechGate`].
 
 use std::collections::VecDeque;
 
@@ -19,7 +19,7 @@ pub const PRE_ROLL_FRAMES: usize = 20;
 /// speech. Keyboard/mouse clicks are shorter than that, and steady background
 /// noise after denoising rarely produces a run this long.
 pub const SPEECH_START_FRAMES: u32 = 4;
-/// End the utterance after ~640 ms without voice while push-to-talk is held.
+/// End the utterance after ~640 ms without voice once speech has started.
 pub const SPEECH_END_SILENCE_FRAMES: u32 = 40;
 
 /// Streaming noise suppressor: 16 kHz s16le mono in, 16 kHz s16le mono out.

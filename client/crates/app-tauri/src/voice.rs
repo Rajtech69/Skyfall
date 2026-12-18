@@ -1,12 +1,14 @@
-//! Push-to-talk voice pipeline and spoken replies.
+//! Tap-to-listen voice pipeline and spoken replies.
 //!
-//! While the hotkey is held, WASAPI captures PCM s16le / 16 kHz / mono
-//! (already denoised in-process by `nnnoiseless` RNNoise). An `earshot` RNN
-//! voice-activity gate decides whether real speech was present, so silence and
-//! accidental taps never reach the speech-to-text model. On release, the
+//! Tapping the listen hotkey once starts WASAPI capture of PCM s16le /
+//! 16 kHz / mono (already denoised in-process by `nnnoiseless` RNNoise). An
+//! `earshot` RNN voice-activity gate decides whether real speech was present,
+//! so silence and accidental taps never reach the speech-to-text model.
+//! Capture stops by itself when the speaker pauses, when the 60 s cap is hit,
+//! or after a few seconds without speech; tapping again also stops it. The
 //! embedded pure-Rust Whisper `tiny.en` transcriber (compiled into the app)
-//! turns the utterance into text; a user-configured `whisper-cli.exe` +
-//! model file is used instead when both paths are set and exist. The final
+//! turns the utterance into text; a user-configured `whisper-cli.exe` + model
+//! file is used instead when both paths are set and exist. The final
 //! `transcript` is sent to the brain. TTS runs on its own thread because SAPI
 //! is COM apartment-bound.
 
@@ -14,10 +16,10 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use skyfall_audio::{
-    AudioSource, EmbeddedWhisperTranscriber, SpeechGate, Transcriber, Tts, Vad,
+    AudioSource, EmbeddedWhisperTranscriber, GateEvent, SpeechGate, Transcriber, Tts, Vad,
     WhisperCliTranscriber,
 };
 use skyfall_audio::wasapi::WasapiSource;
@@ -33,11 +35,12 @@ const MAX_RECORDING_BYTES: usize = 60 * 32_000;
 const MIN_UTTERANCE_BYTES: usize = 6_000;
 /// Energy floor: quieter recordings are treated as silence (no STT call).
 const MIN_SPEECH_RMS: f64 = 120.0;
+/// One-tap listening gives up if no speech arrives within this window.
+const MAX_WAIT_FOR_SPEECH: Duration = Duration::from_secs(8);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VoiceCmd {
-    Start,
-    Stop,
+    Toggle,
     Cancel,
 }
 
@@ -52,7 +55,7 @@ pub struct VoiceHandle {
 #[derive(Default)]
 pub struct TtsHandle(pub Mutex<Option<Sender<String>>>);
 
-/// Spoken replies are muted by default.
+/// Spoken replies are on by default; the user can mute them in Settings.
 #[derive(Default)]
 pub struct MuteFlag(pub AtomicBool);
 
@@ -226,17 +229,24 @@ fn finish_capture(
     }
 }
 
-fn append_capture(buffer: &mut Vec<u8>, gate: &mut Option<SpeechGate>, pcm: &[u8]) {
+/// Buffer one PCM chunk into the utterance and speech gate. Returns `true`
+/// when capture should stop on its own: the VAD heard the speaker pause, or
+/// the 60-second hard cap was reached.
+fn append_capture(buffer: &mut Vec<u8>, gate: &mut Option<SpeechGate>, pcm: &[u8]) -> bool {
     if pcm.is_empty() {
-        return;
+        return false;
     }
+    let mut ended = false;
     if let Some(gate) = gate.as_mut() {
-        gate.push_pcm(pcm);
+        if gate.push_pcm(pcm) == GateEvent::SpeechEnded {
+            ended = true;
+        }
     }
     if buffer.len() < MAX_RECORDING_BYTES {
         let remaining = MAX_RECORDING_BYTES - buffer.len();
         buffer.extend_from_slice(&pcm[..pcm.len().min(remaining)]);
     }
+    ended || buffer.len() >= MAX_RECORDING_BYTES
 }
 
 fn stop_and_finish(
@@ -250,7 +260,7 @@ fn stop_and_finish(
     let epoch = cancel_epoch.load(Ordering::SeqCst);
     if let Some(mut s) = source.take() {
         if let Ok(rest) = s.stop() {
-            append_capture(buffer, gate, &rest);
+            let _ = append_capture(buffer, gate, &rest);
         }
     }
     let pcm = std::mem::take(buffer);
@@ -273,35 +283,43 @@ fn cancel_capture(
     let _ = app.emit("overlay-state", "idle");
 }
 
+fn start_capture(
+    app: &AppHandle,
+    source: &mut Option<WasapiSource>,
+    buffer: &mut Vec<u8>,
+    gate: &mut Option<SpeechGate>,
+    listen_started: &mut Option<Instant>,
+) {
+    buffer.clear();
+    *gate = None;
+    let mut s = WasapiSource::new();
+    match s.start() {
+        Ok(()) => {
+            *source = Some(s);
+            *gate = Some(SpeechGate::new());
+            *listen_started = Some(Instant::now());
+            let _ = app.emit("overlay-state", "listening");
+            let _ = app.emit("status", "listening...");
+        }
+        Err(e) => {
+            *listen_started = None;
+            let _ = app.emit("overlay-state", "idle");
+            let _ = app.emit("status", format!("microphone unavailable: {e}"));
+        }
+    }
+}
+
 fn capture_loop(app: AppHandle, rx: Receiver<VoiceCmd>, cancel_epoch: Arc<AtomicU64>) {
     let mut source: Option<WasapiSource> = None;
     let mut buffer: Vec<u8> = Vec::new();
     let mut gate: Option<SpeechGate> = None;
     let mut embedded = EmbeddedWhisperTranscriber::new();
+    let mut listen_started: Option<Instant> = None;
     loop {
         match rx.recv() {
-            Ok(VoiceCmd::Start) => {
+            Ok(VoiceCmd::Toggle) => {
                 if source.is_some() {
-                    continue;
-                }
-                buffer.clear();
-                gate = None;
-                let mut s = WasapiSource::new();
-                match s.start() {
-                    Ok(()) => {
-                        source = Some(s);
-                        gate = Some(SpeechGate::new());
-                        let _ = app.emit("overlay-state", "listening");
-                        let _ = app.emit("status", "listening…");
-                    }
-                    Err(e) => {
-                        let _ = app.emit("overlay-state", "idle");
-                        let _ = app.emit("status", format!("microphone unavailable: {e}"));
-                    }
-                }
-            }
-            Ok(VoiceCmd::Stop) => {
-                if source.is_some() {
+                    // Tapping listen again while capturing stops and transcribes.
                     stop_and_finish(
                         &app,
                         &mut source,
@@ -310,15 +328,21 @@ fn capture_loop(app: AppHandle, rx: Receiver<VoiceCmd>, cancel_epoch: Arc<Atomic
                         &mut embedded,
                         &cancel_epoch,
                     );
+                    listen_started = None;
+                } else {
+                    start_capture(&app, &mut source, &mut buffer, &mut gate, &mut listen_started);
                 }
             }
-            Ok(VoiceCmd::Cancel) => cancel_capture(&app, &mut source, &mut buffer, &mut gate),
+            Ok(VoiceCmd::Cancel) => {
+                cancel_capture(&app, &mut source, &mut buffer, &mut gate);
+                listen_started = None;
+            }
             Err(_) => return, // app shutting down
         }
-        // While capturing, accumulate packets until Stop/Cancel arrives.
+        // While capturing, accumulate packets until stop, cancel, auto-end or timeout.
         while source.is_some() {
             match rx.try_recv() {
-                Ok(VoiceCmd::Stop) => {
+                Ok(VoiceCmd::Toggle) => {
                     stop_and_finish(
                         &app,
                         &mut source,
@@ -326,26 +350,48 @@ fn capture_loop(app: AppHandle, rx: Receiver<VoiceCmd>, cancel_epoch: Arc<Atomic
                         &mut gate,
                         &mut embedded,
                         &cancel_epoch,
-                    )
+                    );
+                    listen_started = None;
                 }
-                Ok(VoiceCmd::Cancel) => cancel_capture(&app, &mut source, &mut buffer, &mut gate),
-                Ok(VoiceCmd::Start) => {}
+                Ok(VoiceCmd::Cancel) => {
+                    cancel_capture(&app, &mut source, &mut buffer, &mut gate);
+                    listen_started = None;
+                }
                 Err(TryRecvError::Empty) => {
                     let mut failed = None;
+                    let mut auto_stop = false;
                     if let Some(s) = source.as_mut() {
                         match s.poll() {
-                            Ok(Some(pcm)) => append_capture(&mut buffer, &mut gate, &pcm),
+                            Ok(Some(pcm)) => {
+                                auto_stop = append_capture(&mut buffer, &mut gate, &pcm);
+                            }
                             Ok(None) => {}
                             Err(error) => failed = Some(error),
                         }
                     }
                     if let Some(error) = failed {
-                        let _ = source.take();
+                        source = None;
                         buffer.clear();
                         gate = None;
+                        listen_started = None;
                         let _ = app.emit("overlay-state", "error");
                         let _ = app.emit("status", format!("microphone unavailable: {error}"));
                         break;
+                    }
+                    // One-tap listening: finish on the VAD pause or after a
+                    // few seconds of silence without any speech.
+                    let no_speech_timeout = gate.as_ref().is_some_and(|g| !g.saw_speech())
+                        && listen_started.is_some_and(|t| t.elapsed() >= MAX_WAIT_FOR_SPEECH);
+                    if auto_stop || no_speech_timeout {
+                        stop_and_finish(
+                            &app,
+                            &mut source,
+                            &mut buffer,
+                            &mut gate,
+                            &mut embedded,
+                            &cancel_epoch,
+                        );
+                        listen_started = None;
                     }
                     std::thread::sleep(Duration::from_millis(15));
                 }

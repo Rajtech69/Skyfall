@@ -54,7 +54,7 @@ The shell spawns the brain (default command `skyfall-brain`, or set
   key, load the models available to that key, and select a model. Keys stay in
   Windows Credential Manager.
 - Tray icon: switch Guide/Act, mute spoken replies, quit.
-- `Ctrl+Alt+Space` = push-to-talk. `Esc` twice = emergency stop.
+- `F8` or `Ctrl+Alt+Space` = tap to listen (tap again or pause to transcribe). `Esc` twice = emergency stop.
 
 ## Voice input & output (zero setup)
 

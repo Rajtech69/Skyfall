@@ -106,6 +106,22 @@ async def test_done_stops_task() -> None:
     assert r.stopped
 
 
+@pytest.mark.asyncio
+async def test_done_forwards_spoken_reply() -> None:
+    r, _, _ = runner([decision(action=None, done=True, explanation="all done", say="Dark mode is on.")])
+    outs = await r.on_frame(frame())
+    stop = outs[0][1]
+    assert stop["reason"] == "task_done"
+    assert stop["say"] == "Dark mode is on."
+
+
+@pytest.mark.asyncio
+async def test_done_falls_back_to_explanation_when_say_missing() -> None:
+    r, _, _ = runner([decision(action=None, done=True, explanation="opened the page")])
+    outs = await r.on_frame(frame())
+    assert outs[0][1]["say"] == "opened the page"
+
+
 # ---------- limits ----------
 
 
@@ -206,6 +222,19 @@ async def test_risky_action_asks_first() -> None:
     assert req["risk_category"] == "payment"
     assert req["action"] == CLICK
     assert not r.awaiting_result  # nothing was sent to the client yet
+
+
+@pytest.mark.asyncio
+async def test_confirm_request_carries_say_and_reuses_it_after_approval() -> None:
+    r, _, _ = runner(
+        [decision(explanation="this pays the invoice", say="I need approval to pay this invoice.")]
+    )
+    risky = frame(uia={"name": "Checkout", "role": "window", "rect": {"x": 0, "y": 0, "w": 10, "h": 10}})
+    outs = await r.on_frame(risky)
+    req = outs[0][1]
+    assert req["say"] == "I need approval to pay this invoice."
+    approved = await r.on_confirm_response(req["confirm_id"], "approve")
+    assert approved[0][1]["say"] == "I need approval to pay this invoice."
 
 
 @pytest.mark.asyncio

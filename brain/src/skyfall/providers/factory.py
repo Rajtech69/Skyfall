@@ -5,8 +5,8 @@ from __future__ import annotations
 from .anthropic import DEFAULT_MODEL as ANTHROPIC_DEFAULT
 from .anthropic import AnthropicProvider
 from .base import Provider
+from .fallback import GeminiFallbackProvider
 from .gemini import DEFAULT_MODEL as GEMINI_DEFAULT
-from .gemini import GeminiProvider
 from .ollama import DEFAULT_MODEL as OLLAMA_DEFAULT
 from .ollama import OllamaProvider
 from .openai import GroqProvider, LmStudioProvider, OpenAIProvider, OpenRouterProvider
@@ -19,7 +19,7 @@ def create_provider(name: str, model: str | None = None) -> Provider:
     """Instantiate the adapter for `name`. Raises ValueError if unknown."""
     match name:
         case "gemini":
-            return GeminiProvider(model=model or GEMINI_DEFAULT)
+            return GeminiFallbackProvider(model=model or GEMINI_DEFAULT)
         case "openai":
             return OpenAIProvider(model=model)
         case "anthropic":

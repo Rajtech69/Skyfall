@@ -3,327 +3,271 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light dark" />
     <title>Skyfall</title>
     <style>
       :root {
-        color-scheme: dark;
-        font-family: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-        font-synthesis: none;
-        text-rendering: optimizeLegibility;
-        /* Glass palette */
-        --canvas: #050a14;
-        --glass: rgba(15, 23, 38, 0.62);
-        --glass-strong: rgba(15, 23, 38, 0.78);
-        --glass-border: rgba(255, 255, 255, 0.10);
-        --glass-border-hover: rgba(92, 200, 255, 0.35);
-        --glass-shadow: 0 24px 60px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.06);
-        --glass-inner: inset 0 1px 0 rgba(255, 255, 255, 0.12),
-                       inset 0 0 20px rgba(92, 200, 255, 0.04);
-        --text: #f3f7ff;
-        --muted: #9fb3cb;
-        --dim: #6a7e99;
-        --cyan: #5cc8ff;
-        --cyan-soft: rgba(92, 200, 255, 0.16);
-        --violet: #9a8cff;
-        --mint: #4ade9a;
-        --amber: #ffc857;
-        --coral: #ff708d;
-        --radius: 20px;
-        --radius-sm: 10px;
-        --transition: all 0.28s cubic-bezier(0.23, 1, 0.32, 1);
+        color-scheme: light dark;
+        --bg: #f5f5f7;
+        --bg-glow: radial-gradient(120% 80% at 50% -10%, rgba(255, 255, 255, .95), transparent 60%),
+                   radial-gradient(70% 60% at 100% 0%, rgba(0, 122, 255, .08), transparent 60%);
+        --surface: rgba(255, 255, 255, .78);
+        --surface-solid: #ffffff;
+        --surface-2: rgba(0, 0, 0, .045);
+        --field: rgba(255, 255, 255, .9);
+        --border: rgba(0, 0, 0, .09);
+        --border-strong: rgba(0, 0, 0, .16);
+        --text: #1d1d1f;
+        --muted: #6e6e73;
+        --dim: #8e8e93;
+        --accent: #007aff;
+        --accent-hover: #0071eb;
+        --accent-soft: rgba(0, 122, 255, .12);
+        --green: #34c759;
+        --orange: #ff9f0a;
+        --red: #ff3b30;
+        --purple: #af52de;
+        --shadow: 0 10px 30px rgba(0, 0, 0, .08), 0 1px 2px rgba(0, 0, 0, .04);
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, .06);
+        --radius: 16px;
+        --radius-md: 12px;
+        --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #1c1c1e;
+          --bg-glow: radial-gradient(120% 80% at 50% -10%, rgba(58, 58, 60, .55), transparent 60%),
+                     radial-gradient(70% 60% at 100% 0%, rgba(10, 132, 255, .12), transparent 60%);
+          --surface: rgba(44, 44, 46, .72);
+          --surface-solid: #2c2c2e;
+          --surface-2: rgba(255, 255, 255, .07);
+          --field: rgba(28, 28, 30, .8);
+          --border: rgba(255, 255, 255, .1);
+          --border-strong: rgba(255, 255, 255, .18);
+          --text: #f5f5f7;
+          --muted: #a1a1a6;
+          --dim: #8e8e93;
+          --accent: #0a84ff;
+          --accent-hover: #3395ff;
+          --accent-soft: rgba(10, 132, 255, .18);
+          --green: #30d158;
+          --orange: #ff9f0a;
+          --red: #ff453a;
+          --purple: #bf5af2;
+          --shadow: 0 12px 34px rgba(0, 0, 0, .35), 0 1px 2px rgba(0, 0, 0, .3);
+          --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3);
+        }
       }
       * { box-sizing: border-box; }
-      html { -webkit-font-smoothing: antialiased; }
+      html, body { margin: 0; }
+      html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
       body {
-        min-width: 520px;
         min-height: 100vh;
-        margin: 0;
-        padding: 22px clamp(22px, 4vw, 40px) 18px;
-        overflow-x: hidden;
+        padding: 14px 16px 12px;
         color: var(--text);
-        background:
-          radial-gradient(ellipse at 15% 0%, rgba(47, 120, 180, 0.16), transparent 45%),
-          radial-gradient(ellipse at 90% 20%, rgba(111, 92, 201, 0.13), transparent 40%),
-          radial-gradient(circle at 50% 90%, rgba(14, 30, 55, 0.55), transparent 55%),
-          var(--canvas);
+        font: 13px/1.4 var(--font);
+        font-synthesis: none;
+        background: var(--bg-glow), var(--bg);
         background-attachment: fixed;
       }
-      button, input, textarea, select { font: inherit; }
-      button { color: inherit; background: none; border: none; }
-      .shell { width: min(100%, 900px); margin: 0 auto; }
-      /* ---------- brand ---------- */
-      .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 26px; }
-      .brand { display: inline-flex; align-items: center; gap: 12px; }
+      button, input, textarea, select { font: inherit; color: inherit; }
+      button { background: none; border: 0; cursor: pointer; }
+      button:disabled { cursor: default; opacity: .45; }
+      :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+      .shell { width: min(100%, 460px); margin: 0 auto; }
+
+      /* header */
+      .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+      .brand { display: inline-flex; align-items: center; gap: 9px; min-width: 0; }
       .brand-mark {
-        position: relative;
-        display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px;
-        background: linear-gradient(145deg, #1b3050, #0c1728 72%);
-        border: 1px solid var(--glass-border);
-        box-shadow: var(--glass-shadow), var(--glass-inner);
+        display: grid; place-items: center; width: 30px; height: 30px; flex: 0 0 30px;
+        border-radius: 9px; color: #fff;
+        background: linear-gradient(160deg, #4aa8ff, #0066d6);
+        box-shadow: 0 4px 12px rgba(0, 122, 255, .28), inset 0 1px 0 rgba(255, 255, 255, .35);
       }
-      .brand-mark::after {
-        content: ""; position: absolute; inset: -1px; border-radius: 15px;
-        padding: 1px; background: linear-gradient(135deg, #5cc8ff, #8b7bff);
-        -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-        -webkit-mask-composite: destination-out; mask-composite: exclude;
-        pointer-events: none;
-      }
-      .brand-mark svg { width: 24px; height: 24px; }
-      .brand-name { font-size: 18px; line-height: 1.1; font-weight: 750; letter-spacing: -.04em; background: linear-gradient(135deg, #fff, #9fb3cb); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-      .brand-caption { margin-top: 3px; color: var(--dim); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }
+      .brand-mark svg { width: 18px; height: 18px; }
+      .brand-name { font-size: 15px; font-weight: 650; letter-spacing: -.015em; }
+      .brand-caption { display: none; }
       .connection {
-        display: inline-flex; align-items: center; gap: 9px; padding: 9px 14px;
-        color: var(--muted); border: 1px solid var(--glass-border); border-radius: 99px;
-        background: var(--glass); backdrop-filter: blur(14px) saturate(1.2);
-        -webkit-backdrop-filter: blur(14px) saturate(1.2);
-        box-shadow: var(--glass-shadow); font-size: 11px;
+        display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto;
+        padding: 5px 10px; border-radius: 99px;
+        color: var(--muted); font-size: 11px; font-weight: 500;
+        background: var(--surface); border: 1px solid var(--border);
+        box-shadow: var(--shadow-sm);
+        backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6);
       }
-      .connection-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 14px currentColor; }
-      .connection[data-state="connected"] .connection-dot { background: var(--mint); box-shadow: 0 0 16px var(--mint); }
-      .connection[data-state="error"] .connection-dot { background: var(--coral); box-shadow: 0 0 16px var(--coral); }
-      /* ---------- hero ---------- */
-      .eyebrow { margin: 0 0 12px; color: var(--cyan); font-size: 10px; font-weight: 750; letter-spacing: .18em; text-transform: uppercase; }
-      h1 { max-width: 640px; margin: 0 0 12px; font-size: clamp(28px, 4.5vw, 42px); line-height: 1.12; letter-spacing: -.05em; font-weight: 650; }
-      .intro { max-width: 590px; margin: 0 0 22px; color: var(--muted); font-size: 12.5px; line-height: 1.6; }
-      /* ---------- composer ---------- */
+      .connection-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 0 2px rgba(255, 159, 10, .18); }
+      .connection[data-state="connected"] .connection-dot { background: var(--green); box-shadow: 0 0 0 2px rgba(52, 199, 89, .18); }
+      .connection[data-state="error"] .connection-dot { background: var(--red); box-shadow: 0 0 0 2px rgba(255, 59, 48, .18); }
+
+      /* hero */
+      .eyebrow, .intro { display: none; }
+      h1 { margin: 0 0 9px 2px; font-size: 21px; line-height: 1.18; font-weight: 650; letter-spacing: -.025em; }
+
+      /* composer */
       .composer {
-        position: relative; padding: 18px 19px 17px; border-radius: 24px;
-        background: var(--glass); backdrop-filter: blur(20px) saturate(1.3);
-        -webkit-backdrop-filter: blur(20px) saturate(1.3);
-        border: 1px solid var(--glass-border);
-        box-shadow: var(--glass-shadow), var(--glass-inner);
-        transition: var(--transition);
+        position: relative; padding: 10px 10px 8px 12px; border-radius: var(--radius);
+        background: var(--surface); border: 1px solid var(--border);
+        box-shadow: var(--shadow);
+        backdrop-filter: blur(22px) saturate(1.6); -webkit-backdrop-filter: blur(22px) saturate(1.6);
+        transition: border-color .18s, box-shadow .18s;
       }
-      .composer::before {
-        content: ""; position: absolute; inset: 0; border-radius: 24px;
-        padding: 1px; background: linear-gradient(135deg, rgba(92, 200, 255, 0.35), rgba(154, 140, 255, 0.25), rgba(74, 222, 154, 0.15));
-        -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-        -webkit-mask-composite: destination-out; mask-composite: exclude;
-        pointer-events: none; opacity: 0; transition: opacity .28s;
+      .composer:focus-within { border-color: rgba(0, 122, 255, .45); box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow); }
+      .task-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+      #task {
+        display: block; width: 100%; min-height: 56px; max-height: 180px; resize: vertical;
+        padding: 2px 2px 6px; border: 0; outline: 0; background: transparent;
+        color: var(--text); font-size: 14px; line-height: 1.45;
       }
-      .composer:focus-within {
-        border-color: rgba(92, 200, 255, 0.45);
-        box-shadow: 0 0 0 3px rgba(92, 200, 255, 0.12), var(--glass-shadow), var(--glass-inner);
-      }
-      .composer:focus-within::before { opacity: 1; }
-      .task-label { display: block; padding: 0 0 10px; color: var(--muted); font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
-      #task { display: block; width: 100%; min-height: 100px; resize: vertical; padding: 10px 6px 14px; color: var(--text); background: transparent; border: 0; outline: 0; font-size: 15.5px; line-height: 1.6; }
       #task::placeholder { color: var(--dim); }
-      .composer-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 13px; border-top: 1px solid var(--glass-border); }
-      .composer-hint { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 10px; }
-      kbd { padding: 3px 7px; color: var(--cyan); border: 1px solid rgba(92, 200, 255, 0.25); border-radius: 6px; background: rgba(92, 200, 255, 0.08); font: 10px "Segoe UI", sans-serif; }
-      .send-button, .stop-button, .approve-button, .quiet-button, .save-button {
-        display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 42px;
-        padding: 0 17px; border-radius: 12px; cursor: pointer;
-        font-size: 11.5px; font-weight: 750; letter-spacing: .02em;
-        transition: var(--transition); border: 1px solid transparent;
+      .composer-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 7px; border-top: 1px solid var(--border); }
+      .composer-hint { display: none; }
+
+      /* buttons */
+      .send-button, .stop-button, .approve-button, .quiet-button, .save-button, .key-visibility {
+        display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+        min-height: 30px; padding: 0 12px; border-radius: 9px;
+        font-size: 12px; font-weight: 590; letter-spacing: -.005em;
+        transition: background .16s, border-color .16s, transform .12s, opacity .16s;
       }
-      .send-button {
-        color: #05121f; background: linear-gradient(135deg, #b7f2ff, #63cff2);
-        box-shadow: 0 8px 24px rgba(67, 178, 233, 0.28);
+      .send-button { margin-left: auto; color: #fff; background: var(--accent); box-shadow: 0 2px 8px rgba(0, 122, 255, .25); }
+      .send-button:hover:not(:disabled) { background: var(--accent-hover); }
+      .send-button:active:not(:disabled) { transform: scale(.97); }
+      .send-button svg { width: 13px; height: 13px; }
+      .control-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; }
+      .mode-switch {
+        display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px;
+        background: var(--surface-2); border: 1px solid var(--border);
       }
-      .send-button:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-2px); box-shadow: 0 12px 28px rgba(67, 178, 233, 0.38); }
-      .send-button:active:not(:disabled) { transform: translateY(0); }
-      .send-button:disabled { opacity: 0.45; cursor: default; box-shadow: none; filter: grayscale(0.5); }
-      .send-button svg { width: 15px; height: 15px; }
-      .control-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 18px 0 22px; }
-      .mode-switch { display: inline-flex; gap: 5px; padding: 6px; border: 1px solid var(--glass-border); border-radius: 14px; background: var(--glass-strong); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: var(--glass-shadow); }
-      .mode-option { min-width: 92px; min-height: 38px; padding: 0 14px; color: var(--dim); border: 1px solid transparent; border-radius: 10px; background: transparent; cursor: pointer; font-size: 11px; font-weight: 700; transition: var(--transition); }
-      .mode-option:hover { color: var(--text); background: rgba(255,255,255,0.04); }
-      .mode-option[aria-pressed="true"] { color: #dcf5ff; border-color: rgba(92, 200, 255, 0.3); background: rgba(92, 200, 255, 0.14); box-shadow: inset 0 1px rgba(255,255,255,0.25), 0 0 18px rgba(92, 200, 255, 0.18); }
-      .mode-option[data-mode="guide"][aria-pressed="true"] { color: #e8e6ff; border-color: rgba(154, 140, 255, 0.32); background: rgba(154, 140, 255, 0.15); box-shadow: 0 0 20px rgba(154, 140, 255, 0.18); }
-      .mode-icon { display: inline-block; margin-right: 7px; color: var(--cyan); }
-      .mode-option[data-mode="guide"] .mode-icon { color: var(--violet); }
-      .stop-button {
-        min-height: 42px; color: #ffb3c1; border: 1px solid rgba(255, 112, 141, 0.25);
-        background: rgba(112, 35, 54, 0.5); backdrop-filter: blur(8px);
+      .mode-option {
+        min-width: 66px; min-height: 26px; padding: 0 12px; border-radius: 7px;
+        color: var(--muted); font-size: 11.5px; font-weight: 560;
+        transition: background .16s, color .16s, box-shadow .16s;
       }
-      .stop-button:hover { filter: brightness(1.15); transform: translateY(-1px); border-color: rgba(255, 112, 141, 0.45); box-shadow: 0 0 20px rgba(255, 112, 141, 0.18); }
-      .stop-button svg { width: 14px; height: 14px; }
-      /* ---------- status card ---------- */
+      .mode-option:hover { color: var(--text); }
+      .mode-option[aria-pressed="true"] {
+        color: var(--text); background: var(--surface-solid);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, .12), 0 0 0 .5px rgba(0, 0, 0, .06);
+      }
+      .mode-icon { display: none; }
+      .stop-button { color: var(--red); background: rgba(255, 59, 48, .08); border: 1px solid rgba(255, 59, 48, .18); min-height: 28px; padding: 0 10px; font-size: 11.5px; }
+      .stop-button:hover { background: rgba(255, 59, 48, .14); border-color: rgba(255, 59, 48, .3); }
+      .stop-button svg { width: 10px; height: 10px; }
+
+      /* status card */
       .status-card {
-        position: relative; display: grid; grid-template-columns: 44px 1fr auto; gap: 15px; align-items: center;
-        padding: 16px 19px; border-radius: var(--radius);
-        background: var(--glass); backdrop-filter: blur(20px) saturate(1.3);
-        -webkit-backdrop-filter: blur(20px) saturate(1.3);
-        border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow), var(--glass-inner);
-        transition: var(--transition);
+        position: relative; display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 9px;
+        padding: 9px 11px; border-radius: var(--radius-md);
+        background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
+        backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5);
       }
-      .status-card::before {
-        content: ""; position: absolute; inset: 0; border-radius: var(--radius);
-        padding: 1px; background: linear-gradient(135deg, rgba(92, 200, 255, 0.2), rgba(154, 140, 255, 0.15));
-        -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-        -webkit-mask-composite: destination-out; mask-composite: exclude;
-        pointer-events: none; opacity: 0; transition: opacity .28s;
+      .state-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; color: var(--accent); background: var(--accent-soft); }
+      .state-icon svg { width: 16px; height: 16px; }
+      .status-copy { min-width: 0; }
+      .status-heading { margin: 0; font-size: 12.5px; font-weight: 600; letter-spacing: -.01em; }
+      .status-detail { margin: 1px 0 0; color: var(--muted); font-size: 11px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .status-card[data-state="error"] .status-detail {
+        display: -webkit-box; overflow: visible; white-space: normal;
+        -webkit-line-clamp: 6; -webkit-box-orient: vertical;
+        color: var(--red); overflow-wrap: anywhere;
       }
-      .status-card.pulse::before { opacity: 1; }
-      .state-icon {
-        position: relative; display: grid; place-items: center; width: 44px; height: 44px; color: var(--cyan);
-        border: 1px solid rgba(92, 200, 255, 0.18); border-radius: 14px; background: rgba(92, 200, 255, 0.1);
-        box-shadow: 0 0 22px rgba(92, 200, 255, 0.14);
-      }
-      .state-icon svg { width: 20px; height: 20px; }
-      .status-heading { margin: 0; font-size: 12.5px; font-weight: 720; letter-spacing: -.01em; }
-      .status-detail { overflow: hidden; margin: 5px 0 0; color: var(--muted); font-size: 10px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+      .status-card[data-state="error"] { border-color: rgba(255, 59, 48, .28); }
+      .status-card.pulse .state-icon { animation: breathe 1.6s ease-in-out infinite; }
+      @keyframes breathe { 50% { box-shadow: 0 0 0 4px var(--accent-soft); } }
       .activity-badge {
-        display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; color: #b6c8d9;
-        border: 1px solid var(--glass-border); border-radius: 10px; font-size: 9.5px; white-space: nowrap;
-        background: rgba(14, 22, 36, 0.55); backdrop-filter: blur(8px);
+        display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 99px;
+        color: var(--muted); background: var(--surface-2); font-size: 10.5px; font-weight: 550; white-space: nowrap;
       }
-      .activity-badge::before { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); content: ""; }
-      .activity-badge[data-state="thinking"]::before, .activity-badge[data-state="working"]::before { background: var(--violet); box-shadow: 0 0 14px var(--violet); animation: pulse 1.6s infinite; }
-      .activity-badge[data-state="listening"]::before { background: var(--cyan); box-shadow: 0 0 14px var(--cyan); animation: pulse 1.1s infinite; }
-      .activity-badge[data-state="done"]::before { background: var(--mint); box-shadow: 0 0 16px var(--mint); }
-      .activity-badge[data-state="error"]::before { background: var(--coral); box-shadow: 0 0 16px var(--coral); }
-      .activity-badge[data-state="paused"]::before { background: var(--amber); box-shadow: 0 0 16px var(--amber); animation: pulse 2s infinite; }
-      @keyframes pulse { 50% { opacity: 0.45; transform: scale(0.85); } }
-      /* ---------- confirmation ---------- */
-      .confirmation { display: none; margin-top: 18px; padding: 20px; border-radius: var(--radius);
-        background: linear-gradient(145deg, rgba(42, 30, 8, 0.55), rgba(22, 18, 12, 0.5));
-        backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
-        border: 1px solid rgba(255, 200, 87, 0.25); box-shadow: var(--glass-shadow), 0 0 30px rgba(255, 200, 87, 0.08);
-        animation: rise .22s ease-out; }
-      .confirmation.show { display: block; }
-      @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-      .confirm-top { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 14px; }
-      .confirm-icon { position: relative; display: grid; place-items: center; flex: 0 0 34px; height: 34px; color: var(--amber); border: 1px solid rgba(255, 200, 87, 0.2); border-radius: 12px; background: rgba(255, 200, 87, 0.08); font-weight: 900; font-size: 16px; }
-      .confirm-icon::after {
-        content: ""; position: absolute; inset: -1px; border-radius: 13px; padding: 1px;
-        background: linear-gradient(135deg, #ffc857, #e8a83d);
-        -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-        -webkit-mask-composite: destination-out; mask-composite: exclude; pointer-events: none;
+      .activity-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--dim); }
+      .activity-badge[data-state="thinking"]::before, .activity-badge[data-state="working"]::before { background: var(--purple); }
+      .activity-badge[data-state="listening"]::before { background: var(--accent); }
+      .activity-badge[data-state="done"]::before { background: var(--green); }
+      .activity-badge[data-state="error"]::before { background: var(--red); }
+      .activity-badge[data-state="paused"]::before { background: var(--orange); }
+
+      /* confirmation */
+      .confirmation {
+        display: none; margin-top: 9px; padding: 11px 12px; border-radius: var(--radius-md);
+        background: rgba(255, 159, 10, .09); border: 1px solid rgba(255, 159, 10, .25);
       }
-      .confirm-title { margin: 0; color: #ffe3a0; font-size: 12.5px; font-weight: 750; }
-      .confirm-reason { margin: 6px 0 0; color: #d7cdae; font-size: 10px; line-height: 1.6; }
-      .confirm-actions { display: flex; flex-wrap: wrap; gap: 9px; padding-left: 46px; }
-      .approve-button {
-        min-height: 36px; color: #082217; background: var(--mint);
-        box-shadow: 0 6px 20px rgba(74, 222, 154, 0.25);
+      .confirmation.show { display: block; animation: rise .18s ease-out; }
+      @keyframes rise { from { opacity: 0; transform: translateY(4px); } }
+      .confirm-top { display: flex; gap: 9px; align-items: flex-start; }
+      .confirm-icon {
+        display: grid; place-items: center; flex: 0 0 22px; height: 22px;
+        border-radius: 50%; background: var(--orange); color: #fff; font-size: 12px; font-weight: 700;
       }
-      .approve-button:hover { filter: brightness(1.1); transform: translateY(-1px); }
-      .quiet-button {
-        min-height: 36px; color: #dbe7f3; border: 1px solid var(--glass-border);
-        background: rgba(255, 255, 255, 0.04); backdrop-filter: blur(8px);
+      .confirm-title { margin: 1px 0 0; font-size: 12.5px; font-weight: 600; }
+      .confirm-reason { margin: 2px 0 0; color: var(--muted); font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
+      .confirm-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; padding-left: 31px; }
+      .approve-button { color: #fff; background: var(--accent); }
+      .approve-button:hover { background: var(--accent-hover); }
+      .quiet-button { color: var(--text); background: var(--surface-solid); border: 1px solid var(--border-strong); }
+      .quiet-button:hover { background: var(--surface-2); }
+
+      /* settings */
+      .settings {
+        margin-top: 9px; border: 1px solid var(--border); border-radius: var(--radius-md);
+        background: var(--surface); box-shadow: var(--shadow-sm);
+        backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5);
       }
-      .quiet-button:hover { color: #fff; border-color: rgba(92, 200, 255, 0.4); background: rgba(255, 255, 255, 0.09); transform: translateY(-1px); }
-      /* ---------- settings ---------- */
-      .settings { margin-top: 20px; border: 1px solid var(--glass-border); border-radius: var(--radius);
-        background: var(--glass); backdrop-filter: blur(18px) saturate(1.2);
-        -webkit-backdrop-filter: blur(18px) saturate(1.2);
-        box-shadow: var(--glass-shadow); }
       .settings summary {
-        display: flex; justify-content: space-between; align-items: center; min-height: 56px; padding: 0 18px;
-        color: #dbe7f3; cursor: pointer; list-style: none; font-size: 11.5px; font-weight: 720;
-        transition: color .2s;
+        display: flex; align-items: center; justify-content: space-between;
+        min-height: 36px; padding: 0 11px; cursor: pointer; list-style: none;
+        color: var(--text); font-size: 12px; font-weight: 560;
       }
-      .settings summary:hover { color: #fff; }
       .settings summary::-webkit-details-marker { display: none; }
-      .settings summary::after { color: var(--dim); content: "+"; font-size: 19px; font-weight: 300; }
-      .settings[open] summary { border-bottom: 1px solid var(--glass-border); padding-bottom: 16px; margin-bottom: 14px; }
-      .settings[open] summary::after { content: "−"; color: var(--cyan); }
-      .settings-summary { display: inline-flex; align-items: center; gap: 10px; }
-      .settings-symbol { display: grid; place-items: center; width: 30px; height: 30px; color: var(--violet); border-radius: 10px; background: rgba(154, 140, 255, 0.14); border: 1px solid rgba(154, 140, 255, 0.18); }
-      .settings-symbol svg { width: 15px; height: 15px; }
-      .settings-content { padding: 2px 18px 18px; border-top: 1px solid var(--glass-border); }
-      .settings-copy { margin: 0 0 14px; color: var(--muted); font-size: 10px; line-height: 1.55; }
-      .settings-grid { display: grid; grid-template-columns: 1fr 1.35fr; gap: 12px; }
-      .field { display: flex; flex-direction: column; gap: 7px; color: var(--muted); font-size: 10px; font-weight: 650; letter-spacing: .04em; }
-      .field input, .field select { width: 100%; min-height: 40px; padding: 0 12px; color: var(--text); border: 1px solid var(--glass-border); border-radius: 10px; outline: none; background: rgba(7, 12, 22, 0.65); backdrop-filter: blur(6px); font-size: 11px; transition: var(--transition); }
-      .field input:focus, .field select:focus { border-color: rgba(92, 200, 255, 0.5); box-shadow: 0 0 0 3px rgba(92, 200, 255, 0.12); background: rgba(9, 16, 28, 0.75); }
-      .field select option { background: #0a121f; color: var(--text); }
+      .settings summary::after { content: "⌄"; color: var(--dim); font-size: 14px; line-height: 1; }
+      .settings[open] summary { border-bottom: 1px solid var(--border); }
+      .settings[open] summary::after { content: "⌃"; }
+      .settings-summary { display: inline-flex; align-items: center; gap: 7px; }
+      .settings-symbol {
+        display: grid; place-items: center; width: 22px; height: 22px;
+        border-radius: 6px; color: var(--muted); background: var(--surface-2);
+      }
+      .settings-symbol svg { width: 13px; height: 13px; }
+      .settings-content { padding: 10px 11px 11px; }
+      .settings-copy { margin: 0 0 8px; color: var(--muted); font-size: 11px; line-height: 1.4; }
+      .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .field { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 10.5px; font-weight: 550; }
+      .field input, .field select {
+        width: 100%; min-height: 30px; padding: 0 8px; color: var(--text);
+        background: var(--field); border: 1px solid var(--border); border-radius: 7px;
+        outline: none; font-size: 11.5px; transition: border-color .15s, box-shadow .15s;
+      }
+      .field input:focus, .field select:focus { border-color: rgba(0, 122, 255, .55); box-shadow: 0 0 0 3px var(--accent-soft); }
+      .field select option { background: var(--surface-solid); color: var(--text); }
       .field-wide { grid-column: 1 / -1; }
-      .key-input-row { display: flex; gap: 8px; }
-      .key-input-row input { min-width: 0; flex: 1; }
-      .key-visibility { min-width: 64px; padding: 0 10px; color: var(--muted); border: 1px solid var(--glass-border); border-radius: 10px; background: rgba(255, 255, 255, 0.04); cursor: pointer; font-size: 10px; transition: var(--transition); }
-      .key-visibility:hover { color: var(--text); border-color: rgba(92, 200, 255, 0.4); background: rgba(255, 255, 255, 0.08); }
-      .key-help { margin: 0; color: var(--dim); font-size: 9px; font-weight: 400; }
-      .settings-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 11px; margin-top: 15px; }
-      .mute-label { display: inline-flex; align-items: center; gap: 9px; color: var(--muted); font-size: 10px; }
-      .mute-label input { accent-color: var(--cyan); width: 14px; height: 14px; }
-      .save-button {
-        min-height: 36px; padding: 0 14px; color: #d6eaff; border: 1px solid rgba(115, 159, 204, 0.2);
-        background: rgba(57, 92, 133, 0.35); backdrop-filter: blur(8px);
-      }
-      .save-button:hover { color: #fff; border-color: rgba(92, 200, 255, 0.45); background: rgba(57, 92, 133, 0.55); transform: translateY(-1px); }
-      #settings-note { min-height: 14px; color: var(--mint); font-size: 10px; }
-      .key-note { margin: 14px 0 0; padding: 11px 14px; color: var(--dim); border-radius: 10px; background: rgba(5, 11, 20, 0.55); border: 1px solid rgba(255,255,255,0.04); font-size: 9px; line-height: 1.6; }
-      .key-note code { color: #9fb3cb; font-family: Consolas, monospace; }
-      /* ---------- footer ---------- */
-      .footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 22px 3px 0; color: #6b82a0; font-size: 9px; }
-      .footer-brand { display: inline-flex; align-items: center; gap: 8px; }
-      .footer-brand svg { width: 14px; height: 14px; color: #7ea3c4; }
-      .footer-hotkey { display: inline-flex; align-items: center; gap: 6px; }
-      :focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; border-radius: 4px; }
-      @media (max-width: 680px) {
-        body { min-width: 0; padding: 20px 16px; }
-        .topbar { margin-bottom: 24px; }
-        .intro { margin-bottom: 20px; }
-        .settings-grid { grid-template-columns: 1fr; }
-        .status-card { grid-template-columns: 44px 1fr; }
-        .activity-badge { grid-column: 2; justify-self: start; margin-top: -6px; }
-        .confirm-actions { padding-left: 0; justify-content: flex-end; }
-      }
-      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
-      /* Compact desktop layout: keep the task and safety controls in view. */
-      :root { --glass: #111827; --glass-strong: #141c2a; --glass-border: #263246; --glass-shadow: 0 8px 22px rgba(0, 0, 0, .2); --glass-inner: none; --radius: 14px; }
-      body { min-width: 0; padding: 14px 18px 12px; background: #0b1019; background-attachment: scroll; }
-      .shell { width: min(100%, 560px); }
-      .topbar { margin-bottom: 14px; }
-      .brand { gap: 9px; }
-      .brand-mark { width: 34px; height: 34px; border-radius: 11px; }
-      .brand-mark::after { border-radius: 12px; }
-      .brand-mark svg { width: 20px; height: 20px; }
-      .brand-name { font-size: 15px; }
-      .brand-caption { font-size: 9px; }
-      .connection { padding: 7px 10px; font-size: 10px; }
-      .connection, .composer, .mode-switch, .status-card, .settings { backdrop-filter: none; -webkit-backdrop-filter: none; }
-      .composer, .status-card, .settings { background: #111827; box-shadow: none; }
-      .composer::before, .brand-mark::after, .confirm-icon::after { display: none; }
-      .mode-switch { background: #101722; box-shadow: none; }
-      .connection-dot { width: 7px; height: 7px; }
-      .eyebrow { margin-bottom: 7px; font-size: 9px; }
-      h1 { max-width: none; margin-bottom: 7px; font-size: clamp(23px, 4vw, 29px); letter-spacing: -.045em; }
-      .intro { margin-bottom: 14px; font-size: 11px; line-height: 1.45; }
-      .composer { padding: 13px 14px 12px; border-radius: 18px; }
-      .composer::before { border-radius: 18px; }
-      .task-label { padding-bottom: 5px; font-size: 9px; }
-      #task { min-height: 62px; padding: 6px 3px 9px; font-size: 13px; line-height: 1.45; }
-      .composer-bottom { padding-top: 9px; }
-      .composer-hint { font-size: 9px; }
-      .send-button, .stop-button { min-height: 36px; padding: 0 12px; font-size: 10px; }
-      .control-row { margin: 11px 0 13px; }
-      .mode-switch { gap: 3px; padding: 3px; border-radius: 11px; }
-      .mode-option { min-width: 78px; min-height: 32px; padding: 0 10px; font-size: 10px; }
-      .status-card { grid-template-columns: 36px 1fr auto; gap: 10px; padding: 11px 13px; border-radius: 14px; }
-      .state-icon { width: 34px; height: 34px; }
-      .status-heading { margin-bottom: 3px; font-size: 11px; }
-      .status-detail { font-size: 9px; }
-      .activity-badge { padding: 6px 9px; font-size: 9px; }
-      .settings { margin-top: 12px; border-radius: 14px; }
-      .settings summary { min-height: 44px; padding: 0 13px; font-size: 10px; }
-      .settings[open] summary { padding-bottom: 0; margin-bottom: 0; }
-      .settings-symbol { width: 26px; height: 26px; border-radius: 8px; }
-      .settings-content { padding: 0 13px 13px; }
-      .settings-copy { margin-bottom: 10px; font-size: 9px; }
-      .settings-grid { gap: 9px; }
-      .field { gap: 5px; font-size: 9px; }
-      .field input, .field select { min-height: 35px; padding: 0 10px; font-size: 10px; }
-      .key-help, .key-note { font-size: 9px; }
-      .settings-foot { margin-top: 10px; }
-      .settings-foot .quiet-button, .settings-foot .save-button { min-height: 32px; padding: 0 11px; font-size: 10px; }
-      .footer { margin: 12px 2px 0; font-size: 8px; }
+      .model-meta { color: var(--dim); font-size: 10px; line-height: 1.35; overflow-wrap: anywhere; }
+      .model-meta[data-state="warning"] { color: var(--orange); }
+      .key-input-row { display: flex; gap: 6px; }
+      .key-input-row input { flex: 1; min-width: 0; }
+      .key-visibility { min-height: 30px; padding: 0 9px; color: var(--accent); background: var(--accent-soft); font-size: 11px; }
+      .key-visibility:hover { background: var(--accent-soft); filter: brightness(.96); }
+      .key-help { color: var(--dim); font-size: 10px; font-weight: 400; }
+      .settings-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 9px; }
+      .mute-label { display: inline-flex; align-items: center; gap: 5px; margin-right: auto; color: var(--muted); font-size: 11px; }
+      .mute-label input { accent-color: var(--accent); width: 13px; height: 13px; }
+      .save-button { color: #fff; background: var(--accent); }
+      .save-button:hover { background: var(--accent-hover); }
+      #settings-note { color: var(--green); font-size: 10.5px; }
+      .key-note { display: none; }
+
+      /* footer */
+      .footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 10px 2px 0; color: var(--dim); font-size: 10px; }
+      .footer-brand, .footer-hotkey { display: inline-flex; align-items: center; gap: 5px; }
       .footer-brand svg { width: 12px; height: 12px; }
-      .model-meta { min-height: 14px; margin: 2px 0 0; color: var(--dim); font-size: 9px; font-weight: 400; letter-spacing: 0; line-height: 1.45; overflow-wrap: anywhere; }
-      .model-meta[data-state="warning"] { color: var(--amber); }
-      @media (max-width: 520px) {
-        body { padding: 12px; }
-        .topbar { margin-bottom: 12px; }
-        .control-row { align-items: stretch; }
-        .mode-option { min-width: 68px; padding: 0 7px; }
-        .status-card { grid-template-columns: 34px 1fr; }
-        .activity-badge { grid-column: 2; justify-self: start; margin-top: -4px; }
-        .footer { align-items: flex-start; flex-direction: column; gap: 5px; }
+      kbd { padding: 1px 4px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface-2); font: 9.5px var(--font); }
+
+      @media (max-width: 420px) {
+        body { padding: 10px; }
+        .settings-grid { grid-template-columns: 1fr; }
+        .status-card { grid-template-columns: 30px 1fr; }
+        .activity-badge { grid-column: 2; justify-self: start; margin-top: -2px; }
+        .footer-hotkey { display: none; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
       }
     </style>
   </head>
@@ -332,66 +276,66 @@
       <header class="topbar">
         <div class="brand" aria-label="Skyfall, desktop agent">
           <div class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 64 64" fill="none"><defs><linearGradient id="skyfall-mark" x1=".12" y1=".08" x2=".86" y2=".92"><stop stop-color="#c8f4ff"/><stop offset=".56" stop-color="#5cc8ff"/><stop offset="1" stop-color="#8b7bff"/></linearGradient></defs><path d="M10 6 50 22q6 3 2 9l-8 9q-4 12-16 14Q14 54 12 40L10 6Z" fill="url(#skyfall-mark)" stroke="#eaf8ff" stroke-width="1.6" stroke-linejoin="round"/><path d="m21 31 6 6 14-16" stroke="#102039" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <svg viewBox="0 0 64 64" fill="none"><defs><linearGradient id="skyfall-mark" x1=".12" y1=".08" x2=".86" y2=".92"><stop stop-color="#eaf8ff"/><stop offset=".56" stop-color="#9bd8ff"/><stop offset="1" stop-color="#5cc8ff"/></linearGradient></defs><path d="M10 6 50 22q6 3 2 9l-8 9q-4 12-16 14Q14 54 12 40L10 6Z" fill="url(#skyfall-mark)" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><path d="m21 31 6 6 14-16" stroke="#0066d6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </div>
-          <div><div class="brand-name">Skyfall</div><div class="brand-caption">Your desktop agent</div></div>
+          <div class="brand-name">Skyfall</div>
         </div>
         <div class="connection" id="connection" data-state="connecting" role="status"><span class="connection-dot"></span><span id="connection-label">Connecting</span></div>
       </header>
 
       <section aria-labelledby="welcome-title">
-        <p class="eyebrow">A little help, right on your desktop</p>
         <h1 id="welcome-title">What should Skyfall do?</h1>
-        <p class="intro">Describe a task. Skyfall will show its steps and ask before sensitive actions.</p>
+        <p class="eyebrow">Desktop agent</p>
+        <p class="intro">Describe a task. Skyfall shows its steps and asks before sensitive actions.</p>
 
         <form class="composer" id="task-form">
           <label class="task-label" for="task">Describe a task</label>
-          <textarea id="task" rows="3" placeholder="Try “Open Settings and turn on dark mode”" autocomplete="off" spellcheck="false"></textarea>
+          <textarea id="task" rows="2" placeholder="Try “Open Settings and turn on dark mode”" autocomplete="off" spellcheck="false"></textarea>
           <div class="composer-bottom">
-            <span class="composer-hint"><kbd>Enter</kbd> to send <span aria-hidden="true">·</span> <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line</span>
+            <span class="composer-hint"><kbd>Enter</kbd> to send <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line</span>
             <button class="send-button" id="send" type="submit" disabled>
-              <span>Start task</span>
-              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 10h13m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Start</span>
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
           </div>
         </form>
 
         <div class="control-row">
           <div class="mode-switch" role="group" aria-label="Agent mode">
-            <button class="mode-option" id="mode-act" data-mode="act" type="button" aria-pressed="true"><span class="mode-icon">●</span>Act</button>
-            <button class="mode-option" id="mode-guide" data-mode="guide" type="button" aria-pressed="false"><span class="mode-icon">◉</span>Guide</button>
+            <button class="mode-option" id="mode-act" data-mode="act" type="button" aria-pressed="true">Act</button>
+            <button class="mode-option" id="mode-guide" data-mode="guide" type="button" aria-pressed="false">Guide</button>
           </div>
           <button class="stop-button" id="stop" type="button" title="Emergency stop (or press Escape twice)">
             <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2.2" fill="currentColor"/></svg>
-            Emergency stop
+            Stop
           </button>
         </div>
       </section>
 
-      <section class="status-card" id="status-card" aria-label="Agent activity" aria-live="polite">
+      <section class="status-card" id="status-card" data-state="idle" aria-label="Agent activity" aria-live="polite">
         <div class="state-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none"><path d="M12 3.5v2m0 13v2m8.5-8.5h-2m-13 0h-2m14.01-6.01-1.42 1.42M7.91 16.09l-1.42 1.42m12.02 0-1.42-1.42M7.91 7.91 6.49 6.49" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.5"/></svg>
         </div>
-        <div><p class="status-heading" id="status-heading">Getting Skyfall ready</p><p class="status-detail" id="status-detail">Starting your local agent…</p></div>
-        <div class="activity-badge" id="activity-badge" data-state="idle">Ready when you are</div>
+        <div class="status-copy"><p class="status-heading" id="status-heading">Getting ready</p><p class="status-detail" id="status-detail">Starting your local agent…</p></div>
+        <div class="activity-badge" id="activity-badge" data-state="idle">Starting</div>
       </section>
 
       <section class="confirmation" id="confirm" aria-live="assertive" aria-labelledby="confirm-title">
         <div class="confirm-top">
           <div class="confirm-icon" aria-hidden="true">!</div>
-          <div><p class="confirm-title" id="confirm-title">Skyfall needs your approval</p><p class="confirm-reason" id="confirm-reason"></p></div>
+          <div><p class="confirm-title" id="confirm-title">Approve this action?</p><p class="confirm-reason" id="confirm-reason"></p></div>
         </div>
         <div class="confirm-actions">
-          <button class="approve-button" id="approve" type="button">Approve action</button>
+          <button class="approve-button" id="approve" type="button">Approve</button>
           <button class="quiet-button" id="deny" type="button">Deny</button>
           <button class="quiet-button" id="abort" type="button">Stop task</button>
         </div>
       </section>
 
       <details class="settings" id="settings-panel">
-        <summary><span class="settings-summary"><span class="settings-symbol" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><path d="M10 7.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6Z" stroke="currentColor" stroke-width="1.4"/><path d="m16.3 11.6 1.1.8-1.2 2.1-1.3-.5a6.7 6.7 0 0 1-1.5.9l-.2 1.4h-2.4l-.2-1.4a6.7 6.7 0 0 1-1.5-.9l-1.3.5-1.2-2.1 1.1-.8a6.1 6.1 0 0 1 0-1.8l-1.1-.8 1.2-2.1 1.3.5a6.7 6.7 0 0 1 1.5-.9l.2-1.4h2.4l.2 1.4a6.7 6.7 0 0 1 1.5.9l1.3-.5 1.2 2.1-1.1.8a6.1 6.1 0 0 1 0 1.8Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></span>Provider & preferences</span></summary>
+        <summary><span class="settings-summary"><span class="settings-symbol" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><path d="M10 7.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6Z" stroke="currentColor" stroke-width="1.4"/><path d="m16.3 11.6 1.1.8-1.2 2.1-1.3-.5a6.7 6.7 0 0 1-1.5.9l-.2 1.4h-2.4l-.2-1.4a6.7 6.7 0 0 1-1.5-.9l-1.3.5-1.2-2.1 1.1-.8a6.1 6.1 0 0 1 0-1.8l-1.1-.8 1.2-2.1 1.3.5a6.7 6.7 0 0 1 1.5-.9l.2-1.4h2.4l.2 1.4a6.7 6.7 0 0 1 1.5.9l1.3-.5 1.2 2.1-1.1.8a6.1 6.1 0 0 1 0 1.8Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></span>Provider &amp; preferences</span></summary>
         <div class="settings-content">
-          <p class="settings-copy">Choose a provider and paste its key. Skyfall saves keys to Windows Credential Manager on this PC.</p>
+          <p class="settings-copy">Keys stay in Windows Credential Manager. Voice works offline; Whisper fields are optional overrides.</p>
           <div class="settings-grid">
             <label class="field" for="provider">Provider
               <select id="provider">
@@ -405,22 +349,22 @@
               </select>
             </label>
             <label class="field" for="model">Model
-              <input id="model-search" type="search" placeholder="Filter model name or ID" autocomplete="off" spellcheck="false" />
+              <input id="model-search" type="search" placeholder="Filter models" autocomplete="off" spellcheck="false" />
               <select id="model" aria-label="Provider model"><option value="">Load models from provider</option></select>
-              <span class="model-meta" id="model-meta" aria-live="polite">Choose a model that can read screenshots.</span>
             </label>
+            <span class="model-meta field-wide" id="model-meta" aria-live="polite">Choose a model that can read screenshots.</span>
             <label class="field field-wide" for="api-key">API key
               <div class="key-input-row">
-                <input id="api-key" type="password" placeholder="Paste your provider API key" autocomplete="new-password" spellcheck="false" />
+                <input id="api-key" type="password" placeholder="Paste key" autocomplete="new-password" spellcheck="false" />
                 <button class="key-visibility" id="toggle-key" type="button" aria-label="Show API key">Show</button>
               </div>
-              <span class="key-help">Your key is stored locally in Windows Credential Manager and is never shown again.</span>
+              <span class="key-help">Stored locally in Windows Credential Manager.</span>
             </label>
-            <label class="field" for="whisper-exe">Whisper executable · optional override
-              <input id="whisper-exe" type="text" placeholder="Built in — leave blank (or C:\path\to\whisper-cli.exe)" autocomplete="off" spellcheck="false" />
+            <label class="field" for="whisper-exe">Whisper CLI · optional
+              <input id="whisper-exe" type="text" placeholder="Built in" autocomplete="off" spellcheck="false" />
             </label>
-            <label class="field" for="whisper-model">Whisper model · optional override
-              <input id="whisper-model" type="text" placeholder="Built in — leave blank (or C:\path\to\ggml-small.en.bin)" autocomplete="off" spellcheck="false" />
+            <label class="field" for="whisper-model">Whisper model · optional
+              <input id="whisper-model" type="text" placeholder="Built in" autocomplete="off" spellcheck="false" />
             </label>
           </div>
           <div class="settings-foot">
@@ -429,13 +373,12 @@
             <button class="quiet-button" id="refresh-models" type="button">Load models</button>
             <button class="save-button" id="save-settings" type="button">Save &amp; configure</button>
           </div>
-          <p class="key-note">Leave the key blank to keep the saved key. Ollama and LM Studio can run local models without a key. Voice input works offline out of the box with the built-in Whisper model (noise suppression + voice detection included): hold <code>Ctrl+Alt+Space</code> and speak. The two Whisper fields are only needed if you prefer your own <code>whisper-cli.exe</code> and ggml model.</p>
         </div>
       </details>
 
       <footer class="footer">
         <span class="footer-brand"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 4.5h14v9H9l-4 3v-3H3v-9Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M7 8h6M7 10.5h4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>Open source · Your machine · Your model</span>
-        <span class="footer-hotkey">Push to talk <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Space</kbd></span>
+        <span class="footer-hotkey" title="F8 or Ctrl+Alt+Space starts listening; pause to transcribe">Tap <kbd>F8</kbd> to talk</span>
       </footer>
     </main>
 
@@ -475,6 +418,7 @@
         el("status-detail").textContent = text;
         el("activity-badge").textContent = "Starting";
         el("activity-badge").dataset.state = "thinking";
+        el("status-card").dataset.state = "thinking";
         try {
           await invoke("send_task", { text });
           task.value = "";
@@ -501,6 +445,7 @@
         el("status-detail").textContent = String(error);
         el("activity-badge").textContent = "Needs attention";
         el("activity-badge").dataset.state = "error";
+        el("status-card").dataset.state = "error";
       }
 
       function setStatus(raw) {
@@ -509,7 +454,10 @@
         const connection = el("connection");
         const badge = el("activity-badge");
         let state = "idle", heading = "Ready for your next task", badgeText = "Standing by", detail = value || "Your desktop agent is ready.";
-        if (lower.includes("brain ready") || lower.includes("brain connected")) {
+        if (/^idle\b/i.test(value)) {
+          state = "idle"; heading = "Skyfall is ready"; badgeText = "Standing by";
+          detail = value.replace(/^idle\s*[·•\-–—:]?\s*/i, "") || "Your desktop agent is ready.";
+        } else if (lower.includes("brain ready") || lower.includes("brain connected")) {
           connection.dataset.state = "connected";
           el("connection-label").textContent = "Agent connected";
           state = "idle"; heading = "Skyfall is ready"; badgeText = "Connected"; detail = value;
@@ -517,6 +465,10 @@
           connection.dataset.state = "error";
           el("connection-label").textContent = "Connection issue";
           state = "error"; heading = "Skyfall needs attention"; badgeText = "Connection issue";
+        } else if (lower.includes("retrying")) {
+          state = "thinking"; heading = "Retrying the model"; badgeText = "Retrying";
+        } else if (lower.includes("provider error")) {
+          state = "error"; heading = "The model provider failed"; badgeText = "Provider error";
         } else if (lower.includes("protocol error") || lower.includes("brain error") || lower.includes("failed") || lower.includes("error") || lower.includes("unavailable")) {
           state = "error"; heading = "Skyfall needs attention"; badgeText = "Needs attention";
         } else if (lower.includes("listening stopped")) {
@@ -526,7 +478,7 @@
         } else if (lower.includes("transcrib")) {
           state = "thinking"; heading = "Transcribing your voice"; badgeText = "Transcribing";
         } else if (lower.includes("listening")) {
-          state = "listening"; heading = "Listening to you"; badgeText = "Listening";
+          state = "listening"; heading = "Listening to you"; badgeText = "Listening"; detail = "Speak now; listening stops when you pause.";
         } else if (lower.includes("heard:")) {
           state = "thinking"; heading = "Heard your request"; badgeText = "Starting";
         } else if (lower.includes("think") || lower.includes("plan")) {
@@ -547,6 +499,7 @@
         el("status-detail").textContent = detail;
         badge.textContent = badgeText;
         badge.dataset.state = state;
+        el("status-card").dataset.state = state;
         if (state === "working" || state === "thinking") {
           el("status-card")?.classList?.add?.("pulse");
         } else {
@@ -697,13 +650,20 @@
         el("activity-badge").textContent = "Starting";
         el("activity-badge").dataset.state = "thinking";
       });
-      listen("push-to-talk", () => { el("status-heading").textContent = "Listening to you"; el("status-detail").textContent = "Hold the hotkey and speak, then release to transcribe."; el("activity-badge").textContent = "Listening"; el("activity-badge").dataset.state = "listening"; });
-      listen("push-to-talk-release", () => {
-        if (el("activity-badge").dataset.state === "listening") {
+      listen("listen-toggle", () => {
+        const badge = el("activity-badge");
+        if (badge.dataset.state === "listening") {
           el("status-heading").textContent = "Processing your voice";
-          el("status-detail").textContent = "Transcribing locally…";
-          el("activity-badge").textContent = "Transcribing";
-          el("activity-badge").dataset.state = "thinking";
+          el("status-detail").textContent = "Transcribing locally";
+          badge.textContent = "Transcribing";
+          badge.dataset.state = "thinking";
+          el("status-card").dataset.state = "thinking";
+        } else {
+          el("status-heading").textContent = "Listening to you";
+          el("status-detail").textContent = "Speak now; listening stops when you pause.";
+          badge.textContent = "Listening";
+          badge.dataset.state = "listening";
+          el("status-card").dataset.state = "listening";
         }
       });
     </script>

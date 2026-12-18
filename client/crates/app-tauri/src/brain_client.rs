@@ -8,7 +8,7 @@
 
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Mutex;
 use std::os::windows::process::CommandExt;
 
@@ -81,6 +81,10 @@ pub struct ClientState {
     pub latest_frame_meta: Mutex<Option<FrameMeta>>,
     /// Consecutive retryable provider errors retried with a fresh frame.
     pub provider_retries: AtomicU32,
+    /// True while a task is being stopped because of a provider error: the
+    /// brain's generic `Stopped · error` status reply must not overwrite the
+    /// detailed error already shown to the user.
+    pub suppress_stopped_status: AtomicBool,
     /// Fingerprint of the last captured frame, for `screen_changed` detection.
     pub last_frame_hash: Mutex<Option<u64>>,
 }
@@ -92,6 +96,7 @@ impl Default for ClientState {
             latest_frame_id: Mutex::new(None),
             latest_frame_meta: Mutex::new(None),
             provider_retries: AtomicU32::new(0),
+            suppress_stopped_status: AtomicBool::new(false),
             last_frame_hash: Mutex::new(None),
         }
     }
@@ -343,44 +348,72 @@ fn execute_action(
     Ok("done")
 }
 
+/// How long the overlay cursor takes to glide to a target before input lands.
+const OVERLAY_ARRIVAL_MS: u64 = 190;
+
+/// Overlay cues returned by `emit_overlay` for the action about to run.
+#[derive(Default)]
+struct OverlayCue {
+    target: Option<(f64, f64)>,
+    /// Wait for the cursor to visibly arrive before injecting input.
+    wait_for_arrival: bool,
+    /// Click ripple/press emitted after the action succeeds.
+    click: Option<serde_json::Value>,
+}
+
+fn action_kind(action: &skyfall_protocol::Action) -> &'static str {
+    use skyfall_protocol::Action as A;
+    match action {
+        A::PointAt { .. } => "point",
+        A::MouseMove { .. } => "move",
+        A::Click { .. } => "click",
+        A::Scroll { .. } => "scroll",
+        A::TypeText { .. } => "type",
+        A::Key { .. } => "key",
+        A::Wait { .. } => "wait",
+        A::Drag { .. } => "drag",
+        A::Highlight { .. } => "highlight",
+        A::Uia { .. } => "uia",
+    }
+}
+
 /// Draw the action on the overlay before it happens: the Skyfall cursor moves
 /// to the target, highlights get boxes. Image px -> virtual screen px.
-fn emit_overlay(app: &AppHandle, action: &skyfall_protocol::Action, explanation: &str, state: &ClientState) {
+fn emit_overlay(
+    app: &AppHandle,
+    action: &skyfall_protocol::Action,
+    explanation: &str,
+    state: &ClientState,
+) -> OverlayCue {
+    use skyfall_protocol::Action as A;
+
     let meta = *state.latest_frame_meta.lock().expect("poisoned");
-    let mut payload = serde_json::json!({ "explanation": explanation });
+    let mut payload = serde_json::json!({
+        "explanation": explanation,
+        "action": action_kind(action),
+    });
+    let mut cue = OverlayCue::default();
     if let Some(meta) = meta {
         let to_screen = |x: u32, y: u32| {
             skyfall_core::coords::image_to_virtual(skyfall_protocol::ImagePoint { x, y }, &meta).ok()
         };
+        let to_overlay = |x: u32, y: u32| -> Option<(f64, f64)> {
+            overlay_point(app, to_screen(x, y)?)
+        };
         match action {
-            skyfall_protocol::Action::PointAt { x, y }
-            | skyfall_protocol::Action::MouseMove { x, y }
-            | skyfall_protocol::Action::Click { x, y, .. }
-            | skyfall_protocol::Action::Scroll { x, y, .. } => {
-                if let Some(p) = to_screen(*x, *y) {
-                    if let Some((x, y)) = overlay_point(app, p) {
-                        payload["x"] = serde_json::json!(x);
-                        payload["y"] = serde_json::json!(y);
-                    }
+            A::PointAt { x, y } | A::MouseMove { x, y } | A::Click { x, y, .. } | A::Scroll { x, y, .. } => {
+                cue.target = to_overlay(*x, *y);
+            }
+            A::TypeText { pos: Some(p), .. } => {
+                cue.target = to_overlay(p.x, p.y);
+            }
+            A::Drag { from, to, .. } => {
+                cue.target = to_overlay(from.x, from.y);
+                if let Some((tx, ty)) = to_overlay(to.x, to.y) {
+                    payload["to"] = serde_json::json!({ "x": tx, "y": ty });
                 }
             }
-            skyfall_protocol::Action::TypeText { pos: Some(p), .. } => {
-                if let Some(s) = to_screen(p.x, p.y) {
-                    if let Some((x, y)) = overlay_point(app, s) {
-                        payload["x"] = serde_json::json!(x);
-                        payload["y"] = serde_json::json!(y);
-                    }
-                }
-            }
-            skyfall_protocol::Action::Drag { from, .. } => {
-                if let Some(s) = to_screen(from.x, from.y) {
-                    if let Some((x, y)) = overlay_point(app, s) {
-                        payload["x"] = serde_json::json!(x);
-                        payload["y"] = serde_json::json!(y);
-                    }
-                }
-            }
-            skyfall_protocol::Action::Highlight { rect } => {
+            A::Highlight { rect } => {
                 if let (Some(tl), Some(br)) =
                     (to_screen(rect.x, rect.y), to_screen(rect.x + rect.w - 1, rect.y + rect.h - 1))
                 {
@@ -396,8 +429,36 @@ fn emit_overlay(app: &AppHandle, action: &skyfall_protocol::Action, explanation:
             }
             _ => {}
         }
+        if let Some((x, y)) = cue.target {
+            payload["x"] = serde_json::json!(x);
+            payload["y"] = serde_json::json!(y);
+        }
+    }
+    match action {
+        A::MouseMove { .. }
+        | A::Click { .. }
+        | A::Scroll { .. }
+        | A::TypeText { pos: Some(_), .. }
+        | A::Drag { .. } => cue.wait_for_arrival = cue.target.is_some(),
+        _ => {}
+    }
+    if let Some((x, y)) = cue.target {
+        match action {
+            A::Click { button, clicks, .. } => {
+                cue.click = Some(serde_json::json!({
+                    "x": x, "y": y,
+                    "button": format!("{button:?}").to_lowercase(),
+                    "clicks": clicks,
+                }));
+            }
+            A::TypeText { pos: Some(_), .. } => {
+                cue.click = Some(serde_json::json!({ "x": x, "y": y, "button": "left", "clicks": 1 }));
+            }
+            _ => {}
+        }
     }
     let _ = app.emit("overlay-update", payload);
+    cue
 }
 
 /// Convert physical virtual-desktop coordinates into this full-screen
@@ -575,6 +636,7 @@ async fn pump(app: &AppHandle, ready: ReadyInfo) -> Result<(), String> {
                 // (typed or dictated) capture and send the first one.
                 if starts_task {
                     state.provider_retries.store(0, Ordering::Relaxed);
+                    state.suppress_stopped_status.store(false, Ordering::Relaxed);
                     send_fresh_frame(app, &mut sink).await?;
                 }
             }
@@ -601,6 +663,7 @@ async fn handle_inbound(
     match env.payload {
         Payload::Hello(Hello::Brain(brain)) => {
             state.provider_retries.store(0, Ordering::Relaxed);
+            state.suppress_stopped_status.store(false, Ordering::Relaxed);
             let _ = app.emit(
                 "brain-info",
                 serde_json::json!({
@@ -619,18 +682,25 @@ async fn handle_inbound(
             StatusPayload::State(s) => {
                 if s.state != StatusState::Stopped {
                     let _ = app.emit("overlay-state", cursor_state_for_status(s.state));
+                    state.suppress_stopped_status.store(false, Ordering::Relaxed);
                 }
                 if matches!(s.state, StatusState::Idle | StatusState::Stopped) {
                     let _ = app.emit("overlay-clear", ());
                 }
-                let _ = app.emit(
-                    "status",
-                    format!(
-                        "{:?}{}",
-                        s.state,
-                        s.detail.map(|d| format!(" · {d}")).unwrap_or_default()
-                    ),
-                );
+                // A provider error stopped this task; keep the detailed error
+                // visible instead of replacing it with `Stopped · error`.
+                let suppress = s.state == StatusState::Stopped
+                    && state.suppress_stopped_status.swap(false, Ordering::Relaxed);
+                if !suppress {
+                    let _ = app.emit(
+                        "status",
+                        format!(
+                            "{:?}{}",
+                            s.state,
+                            s.detail.map(|d| format!(" · {d}")).unwrap_or_default()
+                        ),
+                    );
+                }
             }
             StatusPayload::Set(set) => {
                 if let Some(mode) = set.set.mode {
@@ -646,17 +716,30 @@ async fn handle_inbound(
         }
         Payload::ConfirmRequest(c) => {
             let _ = app.emit("overlay-state", "paused");
+            if let Some(text) = &c.say {
+                voice::speak(app, text);
+            }
             let _ = app.emit("confirm-request", c);
         }
         Payload::ActionRequest(req) => {
             state.provider_retries.store(0, Ordering::Relaxed);
-            emit_overlay(app, &req.action, &req.explanation, &state);
+            let cue = emit_overlay(app, &req.action, &req.explanation, &state);
+            // Speak whatever the agent says, whether it is a progress note or
+            // the final reply. Mute is respected by `voice::speak`.
             if let Some(text) = &req.say {
                 voice::speak(app, text);
+            }
+            if cue.wait_for_arrival {
+                // Let the overlay cursor visibly glide to the target before
+                // the click/keystroke lands so movement and click line up.
+                tokio::time::sleep(std::time::Duration::from_millis(OVERLAY_ARRIVAL_MS)).await;
             }
             let mode = *state.mode.lock().expect("poisoned");
             let outcome = execute_action(&req.action, &req.safety, mode, req.frame_id, &state);
             if outcome.is_ok() {
+                if let Some(click) = cue.click {
+                    let _ = app.emit("overlay-click", click);
+                }
                 // Give the UI a moment to react before we look at the screen.
                 tokio::time::sleep(std::time::Duration::from_millis(120)).await;
             }
@@ -699,30 +782,61 @@ async fn handle_inbound(
             }
         }
         Payload::Stop(stop) => {
-            let _ = app.emit("overlay-state", cursor_state_for_stop(stop.reason));
-            let _ = app.emit("status", format!("stopped: {:?}", stop.reason));
+            if let Some(say) = stop.say.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                voice::speak(app, say);
+            }
+            // An error status has already been shown with the real cause;
+            // `stopped: Error` would hide it behind a generic label.
+            if !matches!(stop.reason, StopReason::Error) {
+                let _ = app.emit("overlay-state", cursor_state_for_stop(stop.reason));
+                if matches!(stop.reason, StopReason::TaskDone) {
+                    let detail = stop.detail.as_deref().unwrap_or("task complete");
+                    let _ = app.emit("status", format!("Done - {}", truncate_chars(detail, 300)));
+                } else {
+                    let _ = app.emit("status", format!("stopped: {:?}", stop.reason));
+                }
+            }
             let _ = app.emit("confirm-clear", ());
             if matches!(
                 stop.reason,
-                StopReason::TaskDone | StopReason::UserStop | StopReason::KillSwitch | StopReason::SessionEnd
+                StopReason::UserStop | StopReason::KillSwitch | StopReason::SessionEnd
             ) {
                 let _ = app.emit("overlay-clear", ());
             }
         }
         Payload::Error(e) => {
             let _ = app.emit("overlay-state", "error");
-            let _ = app.emit("status", format!("brain error: {} ({:?})", truncate_chars(&e.message, 300), e.code));
             let retryable = e.retryable
                 && matches!(e.code, ErrorCode::ProviderError | ErrorCode::RateLimited | ErrorCode::Timeout);
             if retryable {
                 let attempt = state.provider_retries.fetch_add(1, Ordering::Relaxed) + 1;
                 if attempt <= 2 {
                     let delay_ms = 800 * u64::from(attempt);
-                    let _ = app.emit("status", format!("retrying after provider error ({attempt}/2)…"));
+                    let _ = app.emit("status", format!("Provider hiccup · retrying ({attempt}/2)…"));
                     tokio::time::sleep(std::time::Duration::from_millis(delay_ms)).await;
                     send_fresh_frame(app, sink).await?;
+                    return Ok(());
                 }
             }
+            // Out of retries (or not retryable): surface the real reason and
+            // stop the task instead of leaving it half-alive with no feedback.
+            state.provider_retries.store(0, Ordering::Relaxed);
+            let is_provider = matches!(
+                e.code,
+                ErrorCode::ProviderError | ErrorCode::RateLimited | ErrorCode::Timeout
+            );
+            let label = if is_provider { "Provider error" } else { "Agent error" };
+            let _ = app.emit("status", format!("{label}: {}", truncate_chars(&e.message, 400)));
+            state.suppress_stopped_status.store(true, Ordering::Relaxed);
+            let stop = Envelope::new(
+                MsgType::Stop,
+                Payload::Stop(StopPayload {
+                    reason: StopReason::Error,
+                    detail: Some(format!("{:?}", e.code)),
+                    say: None,
+                }),
+            );
+            let _ = send_ws(sink, &stop).await;
         }
         Payload::Hello(Hello::Client(_))
         | Payload::AudioChunk(_)

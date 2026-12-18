@@ -58,7 +58,7 @@ $env:SKYFALL_BRAIN_CMD = "D:\path\to\Skyfall\brain\.venv\Scripts\python.exe -m s
 cargo run -p skyfall-app
 ```
 
-**First run.** In the app window, open **Provider & preferences**, pick a provider, choose a model that can read screenshots, paste its API key, and press **Save & configure**. The key goes to Windows Credential Manager, never a file. Then type a task and press **Start task**, or hold `Ctrl+Alt+Space` and speak. Voice input needs no setup at all: the microphone, denoiser, voice detector and Whisper model are built into `skyfall-app.exe` and run offline.
+**First run.** In the app window, open **Provider & preferences**, pick a provider, choose a model that can read screenshots, paste its API key, and press **Save & configure**. The key goes to Windows Credential Manager, never a file. Then type a task and press **Start task**, or tap `F8` to talk (tap `F8` to talk (tap `F8` to talk (or hold `Ctrl+Alt+Space` and speak))). Voice input needs no setup at all: the microphone, denoiser, voice detector and Whisper model are built into `skyfall-app.exe` and run offline.
 
 ## How it works
 
@@ -72,7 +72,7 @@ Skyfall is two processes joined by one loopback WebSocket. The Rust client (`sky
   <img src="assets/diagrams/task-loop.png" alt="Skyfall task loop: user task, frame capture, model decision, safety gate, optional confirmation, action execution and a fresh frame until done or stopped.">
 </p>
 
-1. You type a task or hold `Ctrl+Alt+Space`, speak, and release. The local transcript becomes the task.
+1. You type a task or tap `F8` to talk (or hold `Ctrl+Alt+Space` and speak). The local transcript becomes the task.
 2. The client sends a fresh frame: a downscaled PNG/JPEG, its screen geometry and DPI scale, and a compact UI Automation tree of the focused window.
 3. The brain asks your provider for one decision: the next single action, or `done`.
 4. The safety gate classifies it as `safe`, `needs_confirmation` or `blocked`. Risky actions ask first in the app window.
@@ -88,8 +88,8 @@ Model coordinates are pixels in the screenshot image. The client maps image pixe
 </p>
 
 - **Native Windows app.** A Tauri 2 desktop shell with a task window, an always-on click-through overlay, a tray menu and global hotkeys. No Electron, no browser tab, no admin prompt to install. See [The Windows app](#the-windows-app).
-- **Offline voice input, zero setup.** Hold `Ctrl+Alt+Space`, speak, and release. WASAPI capture, pure-Rust RNNoise denoising, an `earshot` RNN voice gate and an embedded Whisper `tiny.en` model on the pure-Rust `candle` runtime all run inside the app. No Python venv, no `whisper-cli.exe`, no model download and no network.
-- **Spoken replies, off by default.** Replies are written on screen; turn on speech from the tray or Settings and they are spoken with the built-in Windows SAPI voice, locally. Muted by default.
+- **Offline voice input, zero setup.** Hold `F8` (or `Ctrl+Alt+Space`) to start listening, speak, and release. WASAPI capture, pure-Rust RNNoise denoising, an `earshot` RNN voice gate and an embedded Whisper `tiny.en` model on the pure-Rust `candle` runtime all run inside the app. No Python venv, no `whisper-cli.exe`, no model download and no network.
+- **Spoken replies, on by default.** Replies the agent chooses to say are spoken aloud with Windows SAPI TTS; turn them off in the tray or Settings. Spoken replies stay local — nothing leaves your PC.
 - **Any vision model.** Gemini, OpenAI, Anthropic, OpenRouter, Groq, or a local model on Ollama or LM Studio. The Settings panel loads each provider's model list, shows image support and context size, and warns about text-only models. Changing provider or model hot-swaps the brain's adapter. See [Use any model](#use-any-model).
 - **One action at a time.** The model picks a single move, click, drag, scroll, key chord, typed text, wait, overlay mark, UIA call or done decision, then observes the result before the next step. See [Action grammar](#action-grammar).
 - **Screen understanding.** Multi-monitor DXGI Desktop Duplication capture with DPI-correct coordinates, plus a Windows UI Automation tree for visible controls. Password field values are never read.
@@ -131,7 +131,7 @@ $env:SKYFALL_MODEL = "gpt-4o-mini"
 | Variable | Default | What it does |
 |---|---|---|
 | `SKYFALL_PROVIDER` | `gemini` | Provider adapter for a standalone brain |
-| `SKYFALL_MODEL` | `gemini-3.8-flash` | Model ID sent to the provider |
+| `SKYFALL_MODEL` | `gemini-2.5-flash` | Model ID sent to the provider |
 | `SKYFALL_MAX_STEPS` | `50` | Maximum actions per task |
 | `SKYFALL_STEP_TIMEOUT_MS` | `30000` | Time allowed for one action's result |
 | `SKYFALL_TASK_TIMEOUT_MS` | `600000` | Whole-task time budget |
@@ -150,7 +150,7 @@ For the full first-run guide and troubleshooting, see [docs/RUNNING.md](docs/RUN
   <img src="assets/skyfall-settings.png" alt="Skyfall Provider and preferences panel: provider, filterable model list with image and context info, API key field, optional Whisper override fields, Mute spoken replies checkbox, Load models and Save and configure buttons." width="330">
 </p>
 
-**Talk: hold `Ctrl+Alt+Space`** from any app, speak, and release. Or type in the window and press `Enter` (use `Shift+Enter` for a new line). While you hold the shortcut the status moves through `listening…` → `transcribing speech…` → `heard: …`; silence or very short taps show `no speech detected`. The status card, overlay cursor and tray reflect what is happening, from thinking to paused-for-approval to done.
+Talk: tap `F8` to talk** from any app, speak, and release. (Hold `Ctrl+Alt+Space` works too.) Or type in the window and press `Enter` (use `Shift+Enter` for a new line). While you hold the shortcut the status moves through `listening.` → `transcribing speech.` → `heard: .`; silence or very short taps show `no speech detected`. The status card, overlay cursor and tray reflect what is happening, from thinking to paused-for-approval to done.
 
 **Two modes.** Pick one in the window or from the tray:
 
@@ -163,11 +163,11 @@ For the full first-run guide and troubleshooting, see [docs/RUNNING.md](docs/RUN
 
 **Tray menu.** Act mode, Guide mode, Mute spoken replies (toggle), Quit Skyfall.
 
-**Global hotkeys.** `Ctrl+Alt+Space` push-to-talk; `Esc` twice within 600 ms emergency stop. Both are registered globally; the kill switch polls async key state so it works even over fullscreen apps.
+**Global hotkeys.** `F8` or `Ctrl+Alt+Space` starts listening; tap again (or wait until you pause) to transcribe. `Esc` twice within 600 ms emergency stops. Both are registered globally; the kill switch polls async key state so it works even over fullscreen apps.
 
 **Settings panel.** Provider, filterable model list with image/context metadata, API key (Show/Hide; saved to Windows Credential Manager and never shown again), optional `whisper-cli.exe` and ggml model override, Mute spoken replies checkbox, Load models and Save & configure. Changing mode, provider, model or mute updates the running brain immediately over the loopback session.
 
-**Voice output.** Spoken replies use Windows SAPI TTS and are muted by default. Uncheck **Mute spoken replies** in Settings or toggle it from the tray to hear the model's optional `say` replies.
+**Voice output.** Spoken replies use Windows SAPI TTS and are spoken by default — uncheck **Mute spoken replies** in Settings or toggle it from the tray to turn them off. Spoken replies stay local — nothing leaves your PC.
 
 **Cursor states in the app.** The overlay maps app and brain states to cursor animations:
 
@@ -289,7 +289,7 @@ The **live gallery** at [`client/crates/app-tauri/ui/cursor-pack/index.html`](cl
 
 | App provider | Default model | API key | Endpoint |
 |---|---|---|---|
-| Google Gemini (`gemini`) | `gemini-3.8-flash` | `GEMINI_API_KEY` or `GOOGLE_API_KEY` | `generativelanguage.googleapis.com` |
+| Google Gemini (`gemini`) | `gemini-2.5-flash` | `GEMINI_API_KEY` or `GOOGLE_API_KEY` | `generativelanguage.googleapis.com` |
 | OpenAI (`openai`) | `gpt-4o-mini` | `OPENAI_API_KEY` | `api.openai.com` |
 | Anthropic (`anthropic`) | `claude-sonnet-4-5` | `ANTHROPIC_API_KEY` | `api.anthropic.com` |
 | OpenRouter (`openrouter`) | `deepseek/deepseek-v4.1-flash-1214` | `OPENROUTER_API_KEY` | `openrouter.ai` |
@@ -381,7 +381,7 @@ Full rules and threat model: [docs/SAFETY.md](docs/SAFETY.md). Report vulnerabil
 
 **Do I need Python or extra installs?** Not for the packaged MSI/EXE: it bundles a self-contained brain. A source checkout needs Python 3.12 for the brain and Rust stable plus Visual Studio Build Tools (C++ workload) and WebView2 for the app.
 
-**How do I turn on spoken replies?** They are muted by default. Uncheck **Mute spoken replies** in Settings, or toggle it from the tray menu. Replies are spoken locally with Windows SAPI TTS.
+**How do I turn spoken replies on or off?** They are spoken by default. Uncheck **Mute spoken replies** in Settings, or toggle it from the tray menu. Replies are spoken locally with Windows SAPI TTS.
 
 **Where are my keys stored?** In Windows Credential Manager under service `skyfall`, one entry per provider. Environment variables are only a development fallback. `skyfall.keys list` shows which providers have a key; `get` shows a masked hint, never the key.
 

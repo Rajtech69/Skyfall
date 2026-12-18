@@ -89,6 +89,12 @@ Function .onInit
     Pop $1
     Sleep 800
   ${EndIf}
+  ; The brain sidecar can outlive a force-quit app (orphaned processes lock
+  ; skyfall-brain.exe), so always close it too before replacing files.
+  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /IM skyfall-brain.exe /T /F'
+  Pop $0
+  Pop $1
+  Sleep 400
 
   ; WebView2 is required to render the Skyfall window.
   ReadRegStr $2 HKLM "SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" "pv"

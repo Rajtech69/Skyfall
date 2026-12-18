@@ -209,6 +209,23 @@ fn confirm_request_roundtrips() {
             risk_category: RiskCategory::SendMessage,
             reason: "sending a message on your behalf".into(),
             timeout_ms: 30_000,
+            say: None,
+        }),
+    );
+    check(&env);
+}
+
+#[test]
+fn confirm_request_with_say_roundtrips() {
+    let env = Envelope::new(
+        MsgType::ConfirmRequest,
+        Payload::ConfirmRequest(ConfirmRequest {
+            confirm_id: Uuid::new_v4(),
+            action: Action::Click { x: 10, y: 20, button: ClickButton::Left, clicks: 1 },
+            risk_category: RiskCategory::Payment,
+            reason: "this opens checkout".into(),
+            timeout_ms: 30_000,
+            say: Some("I need your approval before I place this order.".into()),
         }),
     );
     check(&env);
@@ -260,7 +277,20 @@ fn error_roundtrips() {
 fn stop_roundtrips() {
     let env = Envelope::new(
         MsgType::Stop,
-        Payload::Stop(StopPayload { reason: StopReason::KillSwitch, detail: Some("esc-esc".into()) }),
+        Payload::Stop(StopPayload { reason: StopReason::KillSwitch, detail: Some("esc-esc".into()), say: None }),
+    );
+    check(&env);
+}
+
+#[test]
+fn stop_with_say_roundtrips() {
+    let env = Envelope::new(
+        MsgType::Stop,
+        Payload::Stop(StopPayload {
+            reason: StopReason::TaskDone,
+            detail: Some("opened the settings page".into()),
+            say: Some("Done. I opened the settings page for you.".into()),
+        }),
     );
     check(&env);
 }

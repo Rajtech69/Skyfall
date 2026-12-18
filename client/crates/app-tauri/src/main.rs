@@ -104,8 +104,8 @@ impl Default for AppSettings {
         Self {
             mode: "act".into(),
             provider: std::env::var("SKYFALL_PROVIDER").unwrap_or_else(|_| "gemini".into()),
-            model: std::env::var("SKYFALL_MODEL").unwrap_or_else(|_| "gemini-3.8-flash".into()),
-            mute_voice: true,
+            model: std::env::var("SKYFALL_MODEL").unwrap_or_else(|_| "gemini-2.5-flash".into()),
+            mute_voice: false,
             whisper_exe: default_whisper_exe(),
             whisper_model: default_whisper_model(),
         }
@@ -309,6 +309,12 @@ fn list_provider_model_options(provider: String) -> Result<Vec<ProviderModelOpti
 }
 
 #[tauri::command]
+fn toggle_listen(app: AppHandle) {
+    voice::set_capture(&app, VoiceCmd::Toggle);
+    let _ = app.emit("listen-toggle", "button");
+}
+
+#[tauri::command]
 fn emergency_stop(app: AppHandle) {
     // Release the microphone immediately (discard any partial utterance), then
     // stop the brain.
@@ -318,6 +324,7 @@ fn emergency_stop(app: AppHandle) {
         Payload::Stop(StopPayload {
             reason: StopReason::KillSwitch,
             detail: Some("esc-esc / stop button".into()),
+            say: None,
         }),
     );
     let _ = app.state::<BrainChannel>().send(env);
@@ -384,18 +391,25 @@ fn main() {
     tauri::Builder::default()
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(|app, shortcut, event| match event.state() {
-                    ShortcutState::Pressed => {
-                        // Push-to-talk: record the mic locally for transcription.
-                        voice::set_capture(app, VoiceCmd::Start);
-                        let _ = app.emit("overlay-state", "listening");
-                        let _ = app.emit("push-to-talk", shortcut.to_string());
-                    }
-                    ShortcutState::Released => {
-                        // Release transcribes the utterance and sends the
-                        // transcript + initial frame to the brain.
-                        voice::set_capture(app, VoiceCmd::Stop);
-                        let _ = app.emit("push-to-talk-release", shortcut.to_string());
+                .with_handler({
+                    let last_toggle = std::sync::Mutex::new(None::<std::time::Instant>);
+                    move |app, shortcut, event| {
+                        // Tap once to start listening; tap again to stop and
+                        // transcribe. Capture also stops by itself when you
+                        // pause. Released events are ignored.
+                        if event.state() != ShortcutState::Pressed {
+                            return;
+                        }
+                        let now = std::time::Instant::now();
+                        if let Ok(mut last) = last_toggle.lock() {
+                            // Ignore key auto-repeat while the hotkey is held.
+                            if last.is_some_and(|t| now.duration_since(t) < std::time::Duration::from_millis(280)) {
+                                return;
+                            }
+                            *last = Some(now);
+                        }
+                        voice::set_capture(app, VoiceCmd::Toggle);
+                        let _ = app.emit("listen-toggle", shortcut.to_string());
                     }
                 })
                 .build(),
@@ -411,6 +425,7 @@ fn main() {
             send_task,
             set_mode,
             confirm_action,
+            toggle_listen,
             emergency_stop,
             get_settings,
             apply_settings,
@@ -427,8 +442,13 @@ fn main() {
 
             let _overlay = overlay::create(app)
                 .map_err(|error| std::io::Error::other(format!("could not create the click-through overlay: {error}")))?;
+            // The companion cursor follows the real pointer while idle and
+            // glides to targets when the agent acts.
+            overlay::spawn_cursor_tracker(app.handle().clone());
 
             // ---- tray ----
+            let listen = MenuItem::with_id(app, "listen", "Listen now (tap F8)", true, None::<&str>)
+                .map_err(|error| std::io::Error::other(format!("could not create the tray menu: {error}")))?;
             let act = MenuItem::with_id(app, "act", "Act mode", true, None::<&str>)
                 .map_err(|error| std::io::Error::other(format!("could not create the tray menu: {error}")))?;
             let guide = MenuItem::with_id(app, "guide", "Guide mode", true, None::<&str>)
@@ -439,7 +459,7 @@ fn main() {
                 .map_err(|error| std::io::Error::other(format!("could not create the tray menu: {error}")))?;
             let quit = MenuItem::with_id(app, "quit", "Quit Skyfall", true, None::<&str>)
                 .map_err(|error| std::io::Error::other(format!("could not create the tray menu: {error}")))?;
-            let menu = Menu::with_items(app, &[&act, &guide, &mute, &sep, &quit])
+            let menu = Menu::with_items(app, &[&listen, &act, &guide, &mute, &sep, &quit])
                 .map_err(|error| std::io::Error::other(format!("could not assemble the tray menu: {error}")))?;
 
             if let Some(icon) = app.default_window_icon().cloned() {
@@ -451,6 +471,10 @@ fn main() {
                         "quit" => {
                             brain_client::kill_brain_now(app);
                             app.exit(0);
+                        }
+                        "listen" => {
+                            voice::set_capture(app, VoiceCmd::Toggle);
+                            let _ = app.emit("listen-toggle", "tray");
                         }
                         "act" => set_mode_from_menu(app, false),
                         "guide" => set_mode_from_menu(app, true),
@@ -473,12 +497,23 @@ fn main() {
                     .map_err(|error| std::io::Error::other(format!("could not create the Skyfall tray icon: {error}")))?;
             }
 
-            // ---- global hotkey: push-to-talk ----
-            // A hotkey conflict (another app owns it) must not take the whole
-            // agent down; the rest of Skyfall still works without push-to-talk.
-            if let Err(error) = app.global_shortcut().register("ctrl+alt+space") {
-                eprintln!("could not register Ctrl+Alt+Space: {error}");
-                let _ = app.emit("status", format!("push-to-talk unavailable: {error}"));
+            // ---- global hotkeys: one tap to listen ----
+            // F8 is the single-key shortcut; Ctrl+Alt+Space also works. A
+            // conflict (another app owns one) must not take the whole agent
+            // down: the other shortcut and the Listen button still work.
+            let mut registered = 0;
+            let mut last_error = String::new();
+            for hotkey in ["F8", "ctrl+alt+space"] {
+                match app.global_shortcut().register(hotkey) {
+                    Ok(()) => registered += 1,
+                    Err(error) => {
+                        eprintln!("could not register {hotkey}: {error}");
+                        last_error = format!("{hotkey}: {error}");
+                    }
+                }
+            }
+            if registered == 0 {
+                let _ = app.emit("status", format!("listen hotkey unavailable: {last_error}"));
             }
 
             // ---- voice threads (capture + TTS) ----

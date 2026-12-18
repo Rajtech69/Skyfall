@@ -90,8 +90,8 @@ def types(msgs: list[dict[str, Any]]) -> list[str]:
     "server_pair",
     [
         [
-            Decision(explanation="clicking the toggle", action=CLICK),
-            Decision(explanation="all done", action=None, done=True),
+            Decision(explanation="clicking the toggle", action=CLICK, say="Toggling dark mode."),
+            Decision(explanation="all done", action=None, done=True, say="Dark mode is on."),
         ]
     ],
     indirect=True,
@@ -111,6 +111,7 @@ async def test_full_task_over_ws(server_pair) -> None:
     assert req["payload"]["frame_id"] == FRAME_ID
     assert req["payload"]["action"] == CLICK
     assert req["payload"]["safety"]["class"] == "safe"
+    assert req["payload"]["say"] == "Toggling dark mode."
     assert acting["payload"]["state"] == "acting"
 
     await conn.send("action_result", {"ok": True, "screen_changed": True})
@@ -121,6 +122,7 @@ async def test_full_task_over_ws(server_pair) -> None:
     stop, stopped = await conn.recv_n(2)
     assert stop["type"] == "stop"
     assert stop["payload"]["reason"] == "task_done"
+    assert stop["payload"]["say"] == "Dark mode is on."
     assert stopped["payload"]["state"] == "done"
 
 

@@ -113,7 +113,7 @@ sequenceDiagram
 ```mermaid
 stateDiagram-v2
     [*] --> idle
-    idle --> capturing: task / push-to-talk
+    idle --> capturing: task / listen tap
     capturing --> transcribing: speech detected + released
     transcribing --> thinking: transcript
     transcribing --> idle: no speech / Esc Esc

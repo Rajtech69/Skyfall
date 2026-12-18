@@ -333,6 +333,8 @@ pub struct ConfirmRequest {
     pub risk_category: RiskCategory,
     pub reason: String,
     pub timeout_ms: u64,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub say: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -402,6 +404,8 @@ pub struct StopPayload {
     pub reason: StopReason,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub detail: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub say: Option<String>,
 }
 
 // ---------- the payload union ----------

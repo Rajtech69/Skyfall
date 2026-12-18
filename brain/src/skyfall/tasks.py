@@ -164,7 +164,7 @@ class TaskRunner:
         self._in_flight_action = None
         return [("status", {"state": "thinking", "detail": task[:120]})]
 
-    def stop(self, reason: str, detail: str | None = None) -> list[Out]:
+    def stop(self, reason: str, detail: str | None = None, say: str | None = None) -> list[Out]:
         """Kill switch / user stop / limit reached: nothing executes after this."""
         self.stopped = True
         self._awaiting_result = False
@@ -173,6 +173,8 @@ class TaskRunner:
         payload: dict[str, Any] = {"reason": reason}
         if detail:
             payload["detail"] = detail[:300]
+        if say and say.strip():
+            payload["say"] = say.strip()[:1000]
         state = "done" if reason == "task_done" else "stopped"
         return [("stop", payload), ("status", {"state": state, "detail": reason})]
 
@@ -252,7 +254,8 @@ class TaskRunner:
                 ("plan_update", {"steps": [s.to_protocol() for s in self.plan], "summary": decision.explanation[:200]})
             )
         if decision.done or decision.action is None:
-            out.extend(self.stop("task_done", decision.explanation[:200]))
+            final_say = decision.say or decision.explanation
+            out.extend(self.stop("task_done", decision.explanation[:200], say=final_say))
             return out, False
 
         action = decision.action
@@ -293,18 +296,16 @@ class TaskRunner:
                 say=decision.say,
                 plan=decision.plan,
             )
-            out.append(
-                (
-                    "confirm_request",
-                    {
-                        "confirm_id": confirm_id,
-                        "action": action,
-                        "risk_category": verdict.category,
-                        "reason": decision.explanation[:280] or f"risky action: {verdict.category}",
-                        "timeout_ms": self.config.confirm_timeout_ms,
-                    },
-                )
-            )
+            confirm_payload: dict[str, Any] = {
+                "confirm_id": confirm_id,
+                "action": action,
+                "risk_category": verdict.category,
+                "reason": decision.explanation[:280] or f"risky action: {verdict.category}",
+                "timeout_ms": self.config.confirm_timeout_ms,
+            }
+            if decision.say and decision.say.strip():
+                confirm_payload["say"] = decision.say.strip()[:1000]
+            out.append(("confirm_request", confirm_payload))
             out.append(("status", {"state": "waiting_confirm", "detail": verdict.category}))
             return out, False
 

@@ -176,7 +176,7 @@ async def test_gemini_api_key_uses_header_not_url(monkeypatch: pytest.MonkeyPatc
 
 
 def test_gemini_default_model_is_current() -> None:
-    assert GEMINI_DEFAULT_MODEL == "gemini-3.8-flash"
+    assert GEMINI_DEFAULT_MODEL == "gemini-2.5-flash"
 
 
 def test_prompt_includes_task_plan_history_uia() -> None:

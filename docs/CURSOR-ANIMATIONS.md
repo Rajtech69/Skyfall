@@ -25,7 +25,7 @@ Animated previews of all 14 states are embedded in the
 | Cursor state | Shown when |
 |---|---|
 | `idle` | no task, or after stop / kill switch |
-| `listening` | push-to-talk held (mic capturing) |
+| `listening` | Listening active after a tap (mic capturing) |
 | `thinking` | transcript received, model deciding |
 | `working` | action executing / observing the result |
 | `paused` | waiting for your Approve / Deny / Abort |
